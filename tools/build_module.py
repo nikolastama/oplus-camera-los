@@ -146,7 +146,10 @@ def write_zip(root, path):
             if p.suffix in STORED_SUFFIXES:
                 info.compress_type = zipfile.ZIP_STORED
             else:
-                info.compress_type, info.compress_level = zipfile.ZIP_DEFLATED, 9
+                info.compress_type, info._compresslevel = (
+                    zipfile.ZIP_DEFLATED,
+                    9,
+                )  # named so up to Python 3.12 too
             with p.open('rb') as src, zf.open(info, 'w') as dst:
                 shutil.copyfileobj(src, dst, 2**24)
 
