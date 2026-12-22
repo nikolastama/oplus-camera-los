@@ -45,7 +45,7 @@ class LibraryFixes(unittest.TestCase):
         self.assertIn('odm_fp > "$MODPATH/.rom_fp"', text)
 
     def test_copies_are_remade_at_boot_without_asking_the_user(self):
-        """After a LineageOS update the fixes are remade silently: no reinstall, no notification."""
+        """After a LineageOS update the fixes are remade silently; the user only hears of one that no longer fits."""
         pfd = (MODULE / 'post-fs-data.sh').read_text()
         self.assertLess(pfd.index('refresh_fixes "$MODDIR"'), pfd.index('prune_mirror "$MODDIR"'))
         self.assertLess(pfd.index('adapt_to_rom "$MODDIR"'), pfd.index('refresh_fixes "$MODDIR"'))
@@ -55,8 +55,15 @@ class LibraryFixes(unittest.TestCase):
         )
         service = (MODULE / 'service.sh').read_text()
         self.assertIn('sync_mirror "$MODDIR" && rm -f "$MODDIR/.sync_mirror"', service)
-        notes = [line for line in service.splitlines() if 'cmd notification post' in line]
-        self.assertEqual(len(notes), 1, 'only the layer crash watchdog notifies')
+        common = (MODULE / 'common.sh').read_text()
+        refresh = common[common.index('refresh_fixes() {') : common.index('METAMODULE_IMG=')]
+        self.assertNotIn('notify_user', refresh, 'a remade copy is not worth a notification')
+        self.assertNotIn('notify_user', pfd)
+        # only the crash watchdog and a fix that no longer fits
+        self.assertEqual(
+            re.findall(r'notify_user (\w+)', service), ['oplus_camera_los_fix', 'oplus_camera_los']
+        )
+        self.assertIn('if [ -f "$MODDIR/.fix_lost" ]; then', service)
         for f in ('post-fs-data.sh', 'service.sh', 'common.sh'):
             self.assertNotIn('install the module', (MODULE / f).read_text().lower(), f)
 
@@ -111,6 +118,51 @@ class ColorOSBlobs(unittest.TestCase):
         self.assertIn('[ -f /odm/lib64/hw/camera.oemlayer.v2.so ] || abort', text)
         self.assertNotIn('check_own_layer', text)
         self.assertNotIn('libcamxofehwl', text)
+
+    def test_offline_service_fix_covers_every_coloros_build(self):
+        """Each variant only moves `ldr wN,[x8,#0x1c]` (handle flags) to `#0x2c` (buffer width)."""
+        sys.path.insert(0, str(MODULE.parent / 'tools'))
+        import check_firmware
+
+        edits = {label: edits for _, edits, label in check_firmware.fixlib_calls()}
+        (variants,) = edits['Offline camera service']
+        self.assertEqual(
+            [orig for orig, _ in variants[:-1]],
+            ['a88355f8151d40b9bf020071', 'a8035ef8191d40b93f030071'],  # ColorOS 11.C.80, 11.C.86
+        )
+        self.assertEqual(variants[-1][1], '~', 'a code pattern for builds not listed yet comes last')
+        for orig, new in variants[:-1]:
+            o, n = bytes.fromhex(orig), bytes.fromhex(new)
+            self.assertEqual((o[:4], o[8:]), (n[:4], n[8:]))
+            was, now = (int.from_bytes(b[4:8], 'little') for b in (o, n))
+            self.assertEqual(was & ~(0xFFF << 10), now & ~(0xFFF << 10), 'same instruction and registers')
+            self.assertEqual([(i >> 10 & 0xFFF) * 4 for i in (was, now)], [0x1C, 0x2C])
+
+
+class FailSafe(unittest.TestCase):
+    def test_installer_refuses_without_a_required_fix(self):
+        text = (MODULE / 'customize.sh').read_text()
+        self.assertRegex(text, r'"Offline camera service" \\\n  \|\| refuse ')
+        self.assertIn('refuse "LineageOS\'s camera layer could not be wrapped"', text)
+
+    def test_boot_guard_runs_and_calls_are_kept_safe(self):
+        service = (MODULE / 'service.sh').read_text()
+        self.assertIn('camera_guard "$MODDIR" $OUTDATED', service)
+        self.assertLess(service.index('sys.boot_completed'), service.index('camera_guard "$MODDIR"'))
+        self.assertLess(service.index('monitor_is_safe'), service.index('sys.boot_completed'))
+
+    def test_health_monitor_may_not_abort_the_hal(self):
+        common = (MODULE / 'common.sh').read_text()
+        orig, new = (
+            [
+                bytes.fromhex(e)
+                for e in re.search(rf'^HWCFG_FIX_{k}="(.+)"$', common, re.M).group(1).split('+')
+            ]
+            for k in ('ORIG', 'NEW')
+        )
+        self.assertEqual([len(o) for o in orig], [len(n) for n in new])
+        self.assertEqual(orig[1], b'AllowOplusHealthMoniterAbort    = TRUE;')
+        self.assertEqual(new[1], b'AllowOplusHealthMoniterAbort   = FALSE;')
 
 
 class DataDirs(unittest.TestCase):

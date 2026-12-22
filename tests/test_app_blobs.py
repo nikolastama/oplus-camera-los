@@ -103,6 +103,7 @@ class Labels(unittest.TestCase):
         self.assertIn('-T0', cmd)
         self.assertIn(f'-U{A.IMAGE_UUID}', cmd)
         self.assertIn('--all-root', cmd)
+        self.assertIn('-C16384', cmd)  # as the ROM's odm image
         self.assertEqual(cmd[-2:], ('m/blobs.img', 'w/blobs'))
 
     def test_release_image_is_deduplicated(self):

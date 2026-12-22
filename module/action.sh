@@ -76,6 +76,7 @@ OUT=/sdcard/Download/oplus-camera-debug-$TS.tar.gz
   echo "== metamodule copy of this module (must not contain system/vendor)"; for r in /data/adb/metamodule/mnt /data/adb/modules/meta-overlayfs/mnt; do [ -d "$r/oplus_camera_los/system" ] && ls "$r/oplus_camera_los/system" | sed "s|^|$r: |"; done
   echo "== recent denials touching module paths"; logcat -d -b all 2>/dev/null | grep "avc: *denied" | grep -E 'dev="overlay"|name="hw"|oemlayer|OplusCamera' | tail -20
   [ -f "$MODDIR/oemlayer_disabled" ] && { echo "!! watchdog disabled the layer:"; cat "$MODDIR/oemlayer_disabled"; }
+  [ -f "$MODDIR/.camera_off" ] && echo "!! OnePlus camera switched off by the module (users: $(tr '\n' ' ' < "$MODDIR/.camera_off")): a required fix is missing"
   [ -f "$MODDIR/fixes.log" ] && { echo "== library fixes remade or switched off after LineageOS updates:"; cat "$MODDIR/fixes.log"; }
   [ -f "$MODDIR/.sync_mirror" ] && echo "!! metamodule copy not yet updated (done at the next boot's service stage)"
   echo "== data dirs"; ls -ldZ /data/vendor/cam_alog /data/vendor/camera_process /data/vendor/camera_rus /data/system/camera_rus 2>&1
@@ -104,6 +105,9 @@ OUT=/sdcard/Download/oplus-camera-debug-$TS.tar.gz
   ls -lZ /vendor/lib64/libdscaalgo.so 2>&1
   grep -h "libcamxofehwl\|libdscaalgo\|libcamxtintless\|libEIS\|oemlayer" /proc/$(pidof vendor.qti.camera.provider-service_64 | cut -d" " -f1)/maps 2>/dev/null | awk '{print $6}' | sort -u
   echo "face detection (HW config): $(grep -m1 -E 'fdSupport *=' /odm/etc/camera/CameraHWConfiguration.config 2>&1 | tr -s ' ') (TRUE = fixed, FALSE = LineageOS)"
+  echo "health monitor may abort the camera HAL: $(grep -m1 -E 'AllowOplusHealthMoniterAbort *=' /odm/etc/camera/CameraHWConfiguration.config 2>&1 | tr -s ' ') (FALSE = fixed; TRUE stops video calls after a few seconds)"
+  echo "== health monitor kills in the log"; logcat -d -b all 2>/dev/null | grep -E "Monitor kill provider|Suppress abort for duplicate regulator" | tail -5
+  echo "other apps on Qualcomm's HAL (wrapper): persist.vendor.camera.oplus_los.route=$(getprop persist.vendor.camera.oplus_los.route) (empty = yes, 0 = everything on the OnePlus layer)"
   echo "encoder buffer cap (wrapper): persist.vendor.camera.oplus_los.encbuf=$(getprop persist.vendor.camera.oplus_los.encbuf) (empty = 40, 0 = no cap)"
   echo "frame-timestamp fix (wrapper): persist.vendor.camera.oplus_los.tsfix=$(getprop persist.vendor.camera.oplus_los.tsfix) (empty = on)"
   ls -lZ /system/bin/cameraserver   # the ROM's own; the module doesn't replace it since v0.37

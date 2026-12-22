@@ -1,10 +1,10 @@
-diff --git a/smali/ef/b.smali b/smali/ef/b.smali
-index d1760cc0..0db95b9e 100644
---- a/smali/ef/b.smali
-+++ b/smali/ef/b.smali
+diff --git a/smali/ff/b.smali b/smali/ff/b.smali
+index 94b13e0e..145fae27 100644
+--- a/smali/ff/b.smali
++++ b/smali/ff/b.smali
 @@ -660,6 +660,14 @@
      .line 112
-     sput-object v0, Lef/b;->L:[I
+     sput-object v0, Lff/b;->L:[I
  
 +    if-nez v0, :cond_los_blur_seginit_ok
 +
@@ -16,14 +16,14 @@ index d1760cc0..0db95b9e 100644
 +
      .line 113
      .line 114
-     new-instance v0, Lx2/i;
-diff --git a/smali/gf/j.smali b/smali/gf/j.smali
-index 72f8e152..5eee2f32 100644
---- a/smali/gf/j.smali
-+++ b/smali/gf/j.smali
+     new-instance v0, Lx5/k0;
+diff --git a/smali/hf/i.smali b/smali/hf/i.smali
+index 628896c3..3cf072c5 100644
+--- a/smali/hf/i.smali
++++ b/smali/hf/i.smali
 @@ -771,6 +771,12 @@
      .line 77
-     sput-object p0, Lef/b;->L:[I
+     sput-object p0, Lff/b;->L:[I
  
 +    if-nez p0, :cond_los_blur_size_ok
 +

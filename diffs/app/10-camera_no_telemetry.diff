@@ -1,8 +1,8 @@
-diff --git a/smali_classes10/com/oplus/statistics/OplusTrack.smali b/smali_classes10/com/oplus/statistics/OplusTrack.smali
-index b27110e4..d5085a41 100644
---- a/smali_classes10/com/oplus/statistics/OplusTrack.smali
-+++ b/smali_classes10/com/oplus/statistics/OplusTrack.smali
-@@ -1612,127 +1612,11 @@
+diff --git a/smali_classes11/com/oplus/statistics/OplusTrack.smali b/smali_classes11/com/oplus/statistics/OplusTrack.smali
+index e7233a86..cfd079f8 100644
+--- a/smali_classes11/com/oplus/statistics/OplusTrack.smali
++++ b/smali_classes11/com/oplus/statistics/OplusTrack.smali
+@@ -1605,127 +1605,11 @@
  .end method
  
  .method public static onCommon(Lcom/oplus/statistics/data/CommonBean;I)Z
@@ -65,29 +65,29 @@ index b27110e4..d5085a41 100644
 -
 -    return v2
 -
--    .line 29
 -    :cond_0
+-    const/4 v1, 0x1
+-
+-    .line 29
 -    :try_start_0
--    new-instance v1, Ly5/j;
+-    new-instance v3, Lcom/oplus/statistics/b;
 -
--    invoke-direct {v1, p0, p1}, Ly5/j;-><init>(Ljava/lang/Object;I)V
+-    invoke-direct {v3, p0, p1}, Lcom/oplus/statistics/b;-><init>(Lcom/oplus/statistics/data/CommonBean;I)V
 -
--    invoke-static {v0, v1}, Lcom/oplus/statistics/util/LogUtil;->v(Ljava/lang/String;Lcom/oplus/statistics/util/Supplier;)V
+-    invoke-static {v0, v3}, Lcom/oplus/statistics/util/LogUtil;->v(Ljava/lang/String;Lcom/oplus/statistics/util/Supplier;)V
 -
--    and-int/lit8 v1, p1, 0x1
+-    and-int/lit8 v3, p1, 0x1
 -
--    const/4 v3, 0x1
--
--    if-ne v1, v3, :cond_1
+-    if-ne v3, v1, :cond_1
 -
 -    .line 30
--    new-instance v1, Lzl/d0;
+-    new-instance v3, Lgl/q;
 -
--    const/16 v4, 0x11
+-    const/16 v4, 0x16
 -
--    invoke-direct {v1, p0, v4}, Lzl/d0;-><init>(Ljava/lang/Object;I)V
+-    invoke-direct {v3, p0, v4}, Lgl/q;-><init>(Ljava/lang/Object;I)V
 -
--    invoke-static {v1}, Lcom/oplus/statistics/strategy/WorkThread;->execute(Ljava/lang/Runnable;)V
+-    invoke-static {v3}, Lcom/oplus/statistics/strategy/WorkThread;->execute(Ljava/lang/Runnable;)V
 -
 -    goto :goto_0
 -
@@ -98,31 +98,31 @@ index b27110e4..d5085a41 100644
 -
 -    :cond_1
 -    :goto_0
--    const/4 v1, 0x2
+-    const/4 v3, 0x2
 -
--    and-int/2addr p1, v1
+-    and-int/2addr p1, v3
 -
--    if-ne p1, v1, :cond_2
+-    if-ne p1, v3, :cond_2
 -
 -    .line 31
--    new-instance p1, Lal/b0;
+-    new-instance p1, Lfl/a;
 -
--    const/16 v1, 0x16
+-    const/16 v3, 0x17
 -
--    invoke-direct {p1, p0, v1}, Lal/b0;-><init>(Ljava/lang/Object;I)V
+-    invoke-direct {p1, p0, v3}, Lfl/a;-><init>(Ljava/lang/Object;I)V
 -
 -    invoke-static {p1}, Lcom/oplus/statistics/strategy/WorkThread;->execute(Ljava/lang/Runnable;)V
 -    :try_end_0
 -    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
 -
 -    :cond_2
--    return v3
+-    return v1
 -
 -    .line 32
 -    :goto_1
--    new-instance p1, Lcom/oplus/statistics/c;
+-    new-instance p1, Lcom/oplus/statistics/a;
 -
--    invoke-direct {p1, v2, p0}, Lcom/oplus/statistics/c;-><init>(ILjava/lang/Exception;)V
+-    invoke-direct {p1, v1, p0}, Lcom/oplus/statistics/a;-><init>(ILjava/lang/Exception;)V
 +    .locals 1
  
 -    invoke-static {v0, p1}, Lcom/oplus/statistics/util/LogUtil;->e(Ljava/lang/String;Lcom/oplus/statistics/util/Supplier;)V
@@ -134,7 +134,7 @@ index b27110e4..d5085a41 100644
  
  .method public static onCommonBatch(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;I)Z
 diff --git a/smali_classes23/com/oplus/camera/statistics/events/BaseEvent.smali b/smali_classes23/com/oplus/camera/statistics/events/BaseEvent.smali
-index c5002d4e..deb66281 100644
+index e3833752..1da4abcc 100644
 --- a/smali_classes23/com/oplus/camera/statistics/events/BaseEvent.smali
 +++ b/smali_classes23/com/oplus/camera/statistics/events/BaseEvent.smali
 @@ -522,7 +522,7 @@
@@ -146,7 +146,7 @@ index c5002d4e..deb66281 100644
      .annotation system Ldalvik/annotation/Signature;
          value = {
              "(",
-@@ -533,135 +533,7 @@
+@@ -533,132 +533,7 @@
          }
      .end annotation
  
@@ -163,8 +163,7 @@ index c5002d4e..deb66281 100644
 -
 -    .line 6
 -    const-string v2, "capture_job_type"
-+    const/4 v0, 0x0
- 
+-
 -    .line 7
 -    .line 8
 -    invoke-interface {p1, v2}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
@@ -184,7 +183,8 @@ index c5002d4e..deb66281 100644
 -
 -    .line 16
 -    if-nez v1, :cond_0
--
++    const/4 v0, 0x0
+ 
 -    .line 17
 -    .line 18
 -    invoke-static {p1}, Lcom/oplus/camera/statistics/CommonParamsUtil;->buildBaseFoldParam(Ljava/util/Map;)V
@@ -214,11 +214,11 @@ index c5002d4e..deb66281 100644
 -
 -    .line 31
 -    .line 32
--    new-instance v2, Lzl/j0;
+-    new-instance v2, Lcom/oplus/camera/statistics/events/a;
 -
 -    .line 33
 -    .line 34
--    invoke-direct {v2, v0, p0, p1}, Lzl/j0;-><init>(ILjava/lang/Object;Ljava/lang/Object;)V
+-    invoke-direct {v2, p0, p1}, Lcom/oplus/camera/statistics/events/a;-><init>(Lcom/oplus/camera/statistics/events/BaseEvent;Ljava/util/Map;)V
 -
 -    .line 35
 -    .line 36
@@ -264,27 +264,24 @@ index c5002d4e..deb66281 100644
 -
 -    .line 56
 -    :cond_2
--    new-instance v2, Lcom/oplus/camera/statistics/events/a;
+-    new-instance v2, Lcom/oplus/camera/statistics/events/b;
 -
 -    .line 57
 -    .line 58
--    const/4 v3, 0x0
+-    invoke-direct {v2, p0, p1}, Lcom/oplus/camera/statistics/events/b;-><init>(Lcom/oplus/camera/statistics/events/BaseEvent;Ljava/util/Map;)V
 -
 -    .line 59
--    invoke-direct {v2, v3, p0, p1}, Lcom/oplus/camera/statistics/events/a;-><init>(ILjava/lang/Object;Ljava/lang/Object;)V
--
 -    .line 60
 -    .line 61
--    .line 62
 -    invoke-virtual {v1, v2}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
 -
+-    .line 62
 -    .line 63
 -    .line 64
--    .line 65
      return v0
  .end method
 diff --git a/smali_classes29/com/oplus/camera/statistics/events/DcsReporter.smali b/smali_classes29/com/oplus/camera/statistics/events/DcsReporter.smali
-index 4c0780a2..0cd4ba1d 100644
+index 748c71a4..099bfbaa 100644
 --- a/smali_classes29/com/oplus/camera/statistics/events/DcsReporter.smali
 +++ b/smali_classes29/com/oplus/camera/statistics/events/DcsReporter.smali
 @@ -268,7 +268,7 @@

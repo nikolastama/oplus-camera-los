@@ -22,7 +22,7 @@ case "$LOSVER" in 24.*) ;; *) abort "! This module is built for LineageOS 24 onl
 [ -e /vendor/lib64/hw/camera.qcom.core.so ] || abort "! Qualcomm camera HAL not found on this ROM"
 
 # OnePlus camera layer (camera.oemlayer.v2; ro.hardware.camera=oemlayer.v2). The module's camera app
-# and its libraries come from ColorOS 11.C.80, the build LineageOS's ColorOS-blob builds take their
+# and its libraries come from ColorOS 11.C.86, the build LineageOS's ColorOS-blob builds take their
 # camera HAL and layer from, so the module needs a build that ships the layer itself. The module's
 # wrapper takes /odm/lib64/hw/camera.oemlayer.v2.so and loads a private copy of LineageOS's layer
 # from /odm/lib64 (made below, after the fix helpers). All of the module's HAL-side files live on
@@ -30,11 +30,9 @@ case "$LOSVER" in 24.*) ;; *) abort "! This module is built for LineageOS 24 onl
 # /vendor is ever overlaid.
 [ -f /odm/lib64/hw/camera.oemlayer.v2.so ] || abort "! This version needs a LineageOS build with ColorOS camera blobs (it ships /odm/lib64/hw/camera.oemlayer.v2.so). Update LineageOS first."
 OEMLAYER="$MODPATH/system/odm/lib64/hw/camera.oemlayer.v2.so"
-drop_layer() { drop_files "$MODPATH" $LAYER_FILES; }
 if [ -f "$OEMLAYER" ] && [ "$(getprop ro.hardware.camera)" != oemlayer.v2 ] \
    && ! grep -qs '^ro.hardware.camera=oemlayer.v2' /vendor/build.prop /odm/etc/build.prop /vendor/etc/build.prop; then
-  drop_layer
-  ui_print "! OnePlus camera layer NOT installed: ro.hardware.camera is not oemlayer.v2"
+  abort "! ro.hardware.camera is not oemlayer.v2: this LineageOS build doesn't load the OnePlus camera layer, which the OnePlus camera needs."
 fi
 
 # ---- Fixes for OnePlus libraries that assume ColorOS's graphics stack ----
@@ -45,6 +43,12 @@ fi
 # previous module version's copy, so a module install after a LineageOS update picks up the new
 # ROM files. After a LineageOS update, post-fs-data.sh remakes a copy whose ROM file changed
 # (refresh_fixes, common.sh), so the module doesn't have to be installed again.
+# If a fix the OnePlus camera can't work without doesn't fit, nothing is installed: an earlier version
+# of the module, or LineageOS's own camera, stays as it is. Other fixes only cost a feature.
+refuse() {  # <reason>
+  umount_odm_ro
+  abort "! $1. The OnePlus camera would take black photos or hang on this LineageOS version, so nothing was installed. Look for a newer version of the module."
+}
 FIXED="$MODPATH/.fixed"; rm -f "$FIXED"
 odm_fp > "$MODPATH/.rom_fp"
 # The module's own /odm files hide the ROM's on a module update (and until the reboot after a
@@ -108,15 +112,15 @@ fixlib() {  # <ROM file> <module copy> <expected offset> <original hex> <fixed h
 #    0x1c of the graphics buffer handle. ColorOS's gralloc keeps the buffer width there,
 #    LineageOS's open-source snapalloc keeps the handle flags there (512), so only 512 bytes of
 #    metadata were copied and photos came out black. Read the width from 0x2c instead.
-#    ColorOS 11.C.80 (LineageOS since its ColorOS-blob builds): after HandleImporter::importBuffer,
-#      ldur x8,[x29,#-0xa8]; ldr w21,[x8,#0x1c -> 0x2c]; cmp w21,#0   (then ldr w0,[x8,#0xc]; MemMap)
+#    The code is after HandleImporter::importBuffer (common.sh, OFFLINE_FIX_*).
 #    (+0x2c is SnapAlloc's unaligned width, which is the byte size for these BLOB buffers.)
 #    The fixed copy goes to /odm/lib64, which the camera HAL searches before /vendor/lib64 when it
 #    loads this library by name, so the ROM's /vendor copy is shadowed, not overlaid.
 OFFSRC=/vendor/lib64/vendor.qti.hardware.camera.offlinecamera-service-impl.so
 fixlib "$OFFSRC" \
   "$MODPATH/system/odm/lib64/vendor.qti.hardware.camera.offlinecamera-service-impl.so" 102472 \
-  a88355f8151d40b9bf020071 a88355f8152d40b9bf020071 "Offline camera service"
+  "$OFFLINE_FIX_ORIG" "$OFFLINE_FIX_NEW" "Offline camera service" \
+  || refuse "The offline camera service fix could not be made"
 
 # 2) Camera processing library (libAlgoProcess): the module ships its own copy with this fix applied
 #    at build time (tools/app_blobs.py), since LineageOS no longer ships the library.
@@ -131,9 +135,11 @@ fixlib "$OFFSRC" \
 #    multi-subject modes (log: "AdjustFaceRectangle failed"). Put ColorOS's value back. Same length:
 #    "TRUE;" plus a newline in place of "FALSE;" (an empty line is harmless in this file), so the
 #    fixed bytes also match ColorOS's own file. The file is read by every camera client, so other
-#    apps get ColorOS's FD behaviour too; to keep LineageOS's, comment this call out.
-fixlib /odm/etc/camera/CameraHWConfiguration.config "$MODPATH/system/odm/etc/camera/CameraHWConfiguration.config" 224011 \
-  6664537570706f727420202020202020202020202020202020203d2046414c53453b 6664537570706f727420202020202020202020202020202020203d20545255453b0a "Camera face detection (FDManager)"
+#    apps get ColorOS's FD behaviour too.
+#    The second edit stops the layer's health monitor from killing the camera HAL while another app
+#    uses the camera (video calls); see HWCFG_FIX_* in common.sh.
+fixlib /odm/etc/camera/CameraHWConfiguration.config "$MODPATH/system/odm/etc/camera/CameraHWConfiguration.config" - \
+  "$HWCFG_FIX_ORIG" "$HWCFG_FIX_NEW" "Camera HW config (face detection, health monitor)"
 
 # 4) libEIS (ColorOS build): native-handle format reads for SnapAlloc (common.sh, EIS_FIX_*).
 if [ -f /odm/lib64/libEIS.so ]; then
@@ -149,12 +155,10 @@ if [ -f "$OEMLAYER" ] && is_rom_layer "$(rom_src /odm/lib64/hw/camera.oemlayer.v
      && fixlib /odm/lib64/camera.oemlayer.uilayer.so "$MODPATH/system/odm/lib64/camera.oemlayer.uilaye2.so" - "$UILAYER_FIX_ORIG" "$UILAYER_FIX_NEW" "OnePlus camera layer UI library"; then
     ui_print "- OnePlus camera layer: LineageOS's own, wrapped"
   else
-    drop_layer
-    ui_print "! LineageOS's camera layer is used as is (OnePlus session fixes off)"
+    refuse "LineageOS's camera layer could not be wrapped"
   fi
 elif [ -f "$OEMLAYER" ]; then
-  drop_layer
-  ui_print "! LineageOS's camera layer could not be read: it is used as is (OnePlus session fixes off)"
+  refuse "LineageOS's camera layer could not be read (after an update of the module without a reboot: reboot, then install again)"
 fi
 umount_odm_ro
 
@@ -185,6 +189,8 @@ fi
 # module update: carry over the record of directories this module created
 [ -d $INSTALLED/.created ] && cp -rf $INSTALLED/.created "$MODPATH/"
 [ -d $INSTALLED/.relabeled ] && cp -rf $INSTALLED/.relabeled "$MODPATH/"
+# the installed version switched the camera app off (camera_guard): this one can switch it on again
+[ -f $INSTALLED/.camera_off ] && cp -f $INSTALLED/.camera_off "$MODPATH/"
 
 # Clear files of older versions out of the metamodule's copy of this module (common.sh).
 prune_mirror "$MODPATH" || true
@@ -235,6 +241,12 @@ done < "$FIXED"
 done
 
 ui_print "- Installed. Reboot, then open 'Camera' (com.oplus.camera)."
+# v0.41 is the first version signed with the new key
+_old=$(sed -n 's/^versionCode=//p' $INSTALLED/module.prop 2>/dev/null)
+if [ -n "$_old" ] && [ "$_old" -lt 48 ]; then
+  ui_print "! This version is signed with a new key. If the camera is missing or doesn't open after the"
+  ui_print "  reboot: remove the module, reboot, install it again (this resets the camera's settings)."
+fi
 ui_print "- KernelSU: modules must stay mounted for com.oplus.camera and your launcher."
 ui_print "  If 'Umount modules' is on by default, exclude those two apps (App Profile)."
 ui_print "- Action button saves a debug log to /sdcard/Download."

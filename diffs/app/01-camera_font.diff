@@ -1,7 +1,7 @@
-diff --git a/smali/qa/x3.smali b/smali/qa/x3.smali
-index 06c4c7d0..64171590 100644
---- a/smali/qa/x3.smali
-+++ b/smali/qa/x3.smali
+diff --git a/smali/qa/d4.smali b/smali/qa/d4.smali
+index 1b2494de..43c32380 100644
+--- a/smali/qa/d4.smali
++++ b/smali/qa/d4.smali
 @@ -269,300 +269,11 @@
  .end method
  
@@ -9,7 +9,7 @@ index 06c4c7d0..64171590 100644
 -    .locals 6
 -
 -    .line 1
--    sget-object v0, Lqa/n0;->a:Landroid/graphics/Typeface;
+-    sget-object v0, Lqa/q0;->a:Landroid/graphics/Typeface;
 -
 -    .line 2
 -    .line 3
@@ -110,7 +110,7 @@ index 06c4c7d0..64171590 100644
 -    .line 48
 -    .line 49
 -    :try_start_1
--    sget-boolean v3, Lqa/x3;->r:Z
+-    sget-boolean v3, Lqa/d4;->r:Z
 -
 -    .line 50
 -    .line 51
@@ -191,7 +191,7 @@ index 06c4c7d0..64171590 100644
 -
 -    .line 87
 -    :cond_0
--    sget-boolean p0, Lqa/x3;->r:Z
+-    sget-boolean p0, Lqa/d4;->r:Z
 -
 -    .line 88
 -    .line 89
@@ -290,13 +290,13 @@ index 06c4c7d0..64171590 100644
 -    .line 132
 -    :cond_1
 -    :goto_2
--    sput-object v2, Lqa/n0;->a:Landroid/graphics/Typeface;
+-    sput-object v2, Lqa/q0;->a:Landroid/graphics/Typeface;
 +    .locals 1
  
 -    .line 133
 -    .line 134
 -    :cond_2
--    sget-object p0, Lqa/n0;->a:Landroid/graphics/Typeface;
+-    sget-object p0, Lqa/q0;->a:Landroid/graphics/Typeface;
 +    sget-object v0, Landroid/graphics/Typeface;->DEFAULT:Landroid/graphics/Typeface;
  
 -    .line 135

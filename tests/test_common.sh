@@ -134,6 +134,16 @@ P="$T/pc"; mkdir -p "$P"
 fake "$P/a" "aabbccdd0011+ffeeddcc9988"
 check "multi-edit: each edit applied"       'o=$(patch_copy "$P/a" "$P/b" - "aabbccdd0011+ffeeddcc9988" "aabbccdd0022+ffeedd009988") && [ "$(cmp -l "$P/a" "$P/b" | wc -l)" = 2 ] && [ "$o" = "1000+1783" ]'
 check "variant: the one present is used"    'patch_copy "$P/a" "$P/c" - "1234567890ab|aabbccdd0011" "1234567890ac|aabbccdd0033" >/dev/null && [ "$(hexat "$P/c" 1000 6)" = aabbccdd0033 ]'
+# LineageOS update to a build with the other variant, and back: the recorded fix is remade each time
+V="$T/variant"; mkdir -p "$V/rom/vendor/lib64" "$V/mod"; ROM_ROOT="$V/rom"
+VO="aabbccdd0011|1234567890ab"; VN="aabbccdd0033|1234567890ac"
+fake "$V/rom/vendor/lib64/svc.so" aabbccdd0011
+check "variant: recorded with the fix"      'add_fix "$V/mod" /vendor/lib64/svc.so odm/lib64/svc.so "$VO" "$VN" && [ "$(hexat "$V/mod/system/odm/lib64/svc.so" 1000 6)" = aabbccdd0033 ]'
+fake "$V/rom/vendor/lib64/svc.so" 1234567890ab
+check "variant: ROM update to the other"    '[ "$(refresh_fixes "$V/mod")" = "1 0" ] && [ "$(hexat "$V/mod/system/odm/lib64/svc.so" 1000 6)" = 1234567890ac ]'
+fake "$V/rom/vendor/lib64/svc.so" aabbccdd0011
+check "variant: and back"                   '[ "$(refresh_fixes "$V/mod")" = "1 0" ] && [ "$(hexat "$V/mod/system/odm/lib64/svc.so" 1000 6)" = aabbccdd0033 ]'
+unset ROM_ROOT
 check "already fixed copy: accepted as is"  'patch_copy "$P/b" "$P/d" - "aabbccdd0011+ffeeddcc9988" "aabbccdd0022+ffeedd009988" >/dev/null && cmp -s "$P/b" "$P/d"'
 check "one edit missing: nothing written"   '! patch_copy "$P/a" "$P/e" - "aabbccdd0011+0102030405" "aabbccdd0022+0102030406" && [ ! -e "$P/e" ]'
 check "edit found twice: refused"           'cat "$P/a" "$P/a" > "$P/aa" && ! patch_copy "$P/aa" "$P/e" - "aabbccdd0011" "aabbccdd0022"'
@@ -182,4 +192,52 @@ check "image failure: no overlay, logged"   '! IMG_FAIL=1 mount_blobs "$BM" && [
 : > "$PROC_MOUNTS"; rm -rf "$T/mount.calls" "$BM/blobs"
 check "overlay failure reported and logged" '! MOUNT_FAIL=1 mount_blobs "$BM" && grep -q "/odm/lib64: mount failed: Invalid argument" "$BM/mount.log"'
 unset ROM_ROOT PROC_MOUNTS; unset -f mount
+
+# find_code: the offline service code with registers no listed build uses (w19/x9), after other code
+U="$T/code"; UR="$U/rom"; UM="$U/mod"; mkdir -p "$UR/vendor/lib64" "$UR/odm/lib64" "$UM"
+CODE_NEW="331d40b97f0200712d6a0054200d40b9e10313aae2031faa1d120094"
+CODE_FIXED="332d40b97f0200712d6a0054200d40b9e10313aae2031faa1d120094"
+OFF_PAT=${OFFLINE_FIX_ORIG##*|}
+code() { hex2bin "1f2003d5c0035fd6$1" > "$UR/$OFF_ROM"; }
+OFF_ROM=vendor/lib64/svc.so; ROM_ROOT=$UR
+code "$CODE_NEW"
+check "find_code: other registers"          '[ "$(find_code "$UR/$OFF_ROM" "$OFF_PAT")" = "8 $CODE_NEW $CODE_FIXED" ]'
+check "unlisted build: fixed by pattern"    'add_fix "$UM" /$OFF_ROM $OFFLINE_LIB "$OFFLINE_FIX_ORIG" "$OFFLINE_FIX_NEW" && [ "$(hexat "$UM/system/$OFFLINE_LIB" 8 28)" = $CODE_FIXED ] && [ "$(cmp -l "$UR/$OFF_ROM" "$UM/system/$OFFLINE_LIB" | wc -l)" = 1 ]'
+check "find_code: already fixed is accepted" '[ "$(find_code "$UM/system/$OFFLINE_LIB" "$OFF_PAT")" = "8 $CODE_FIXED $CODE_FIXED" ]'
+code "331d40b97f0200712d6a0054200d40b9e10314aae2031faa1d120094"   # copies another register than it checks
+check "find_code: registers must agree"     '[ -z "$(find_code "$UR/$OFF_ROM" "$OFF_PAT")" ]'
+code "$CODE_NEW$CODE_NEW"
+check "find_code: two places refused"       '[ -z "$(find_code "$UR/$OFF_ROM" "$OFF_PAT")" ] && [ "$(find_code "$UR/$OFF_ROM" "~2.2:${OFF_PAT#*:}" | cut -d" " -f1)" = 36 ]'
+# the same matches in tools/check_firmware.py
+PYBIN=python3; "$PYBIN" -c "" 2>/dev/null || PYBIN=python   # Windows: python3 may be a store stub
+code "$CODE_NEW"
+check "check_firmware.py agrees"            '[ "$(cd "$REPO/tools" && PYTHONDONTWRITEBYTECODE=1 "$PYBIN" -c "import sys, check_firmware as c; d = sys.stdin.buffer.read(); print(c.find_code(d, sys.argv[1]), c.find_code(d + d[8:], sys.argv[1]))" "$OFF_PAT" < "$UR/$OFF_ROM" | tr -d "\r")" = "[8] []" ]'
+
+unset ROM_ROOT
+
+# camera_guard: OnePlus camera off while a required file is missing, on again afterwards. Fake pm:
+# users 0 and 10 have it enabled, user 11 has disabled it themselves.
+G="$T/guard"; mkdir -p "$G/system/odm/lib64/hw"; echo 11 > "$G/disabled"; : > "$G/notes"
+pm() {
+  case "$1 $2" in
+    "list users") printf 'Users:\n\tUserInfo{0:Owner:c13} running\n\tUserInfo{10:Work:1030} running\n\tUserInfo{11:Guest:4} running\n' ;;
+    "list packages") grep -qx "$5" "$G/disabled" && echo "package:$PKG"; return 0 ;;
+    "disable-user --user") echo "$3" >> "$G/disabled" ;;
+    "enable --user") grep -vx "$3" "$G/disabled" > "$G/d2"; mv "$G/d2" "$G/disabled" ;;
+  esac
+}
+cmd() { echo "$*" >> "$G/notes"; }
+for f in $REQUIRED_FILES; do echo x > "$G/system/$f"; done
+check "guard: all there, nothing done"      'camera_guard "$G" && [ "$(cat "$G/disabled")" = 11 ] && [ ! -s "$G/notes" ]'
+rm "$G/system/$OFFLINE_LIB"
+check "guard: required file gone, app off"  'camera_guard "$G" && [ "$(sort -n "$G/disabled" | tr "\n" " ")" = "0 10 11 " ] && [ "$(wc -l < "$G/notes")" = 1 ]'
+check "guard: next boot, no second notice"  'camera_guard "$G" && [ "$(wc -l < "$G/notes")" = 1 ] && [ "$(tr "\n" " " < "$G/.camera_off")" = "0 10 " ]'
+echo x > "$G/system/$OFFLINE_LIB"
+check "guard: fixed, only ours on again"    'camera_guard "$G" && [ "$(cat "$G/disabled")" = 11 ] && [ ! -e "$G/.camera_off" ]'
+check "guard: outdated copies, off this boot" 'camera_guard "$G" outdated && [ "$(wc -l < "$G/disabled")" = 3 ] && tail -n 1 "$G/notes" | grep -q "Reboot once more"'
+check "guard: next boot, on again"          'camera_guard "$G" && [ "$(cat "$G/disabled")" = 11 ] && [ ! -e "$G/.camera_off" ]'
+ROM_ROOT="$G/rom"; mkdir -p "$ROM_ROOT/odm/etc/camera"
+check "monitor edit missing: not safe"      '! monitor_is_safe && echo "    AllowOplusHealthMoniterAbort    = TRUE;" > "$ROM_ROOT/$HWCFG" && ! monitor_is_safe'
+check "monitor edit there: safe"            'echo "    AllowOplusHealthMoniterAbort   = FALSE;" > "$ROM_ROOT/$HWCFG" && monitor_is_safe'
+unset -f pm cmd; unset ROM_ROOT
 exit $fail

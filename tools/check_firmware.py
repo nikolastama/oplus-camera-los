@@ -21,6 +21,7 @@ import hashlib
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -96,6 +97,53 @@ def check_aps(dump, r):
         )
 
 
+# find_code's fields (module/common.sh): first bit and width
+FIELDS = {
+    'd': (0, 5),
+    'n': (5, 5),
+    'm': (16, 5),
+    'i': (10, 12),
+    's': (12, 9),
+    'b': (5, 19),
+    'j': (0, 26),
+    'p': (15, 7),
+}
+PATTERN = re.compile(r'~(\d)\.(\d):(.+)')
+
+
+def find_code(data, pattern):
+    """Offsets where a code pattern (module/common.sh, find_code) matches; [] unless there are
+    exactly as many as it asks for, otherwise the one it names."""
+    k, n, spec = PATTERN.fullmatch(pattern).groups()
+
+    def parse(insn):
+        word, _, fields = insn.partition(':')
+        return int(word, 16), [(FIELDS[f], v) for f, v in zip(fields[::2], fields[1::2])]
+
+    insns = [[parse(alt) for alt in insn.split('>')] for insn in spec.split('/')]
+    masks = [
+        [(base, 0xFFFFFFFF & ~sum(((1 << w) - 1) << s for (s, w), _ in fs), fs) for base, fs in alts]
+        for alts in insns
+    ]
+    words = struct.unpack(f'<{len(data) // 4}I', data[: len(data) // 4 * 4])
+    hits = []
+    for at in range(len(words) - len(masks) + 1):
+        regs = {}
+        for i, alts in enumerate(masks):
+            w = words[at + i]
+            fields = next((fs for base, mask, fs in alts if w & mask == base), None)
+            if fields is None or any(
+                regs.setdefault(v, w >> s & ((1 << width) - 1)) != w >> s & ((1 << width) - 1)
+                for (s, width), v in fields
+                if v != '_'
+            ):
+                break
+        else:
+            hits.append(at * 4)
+    return [hits[int(k) - 1]] if len(hits) == int(n) else []
+
+
+HEXLIST = re.compile(r'[0-9a-f+|]+(?:\|~[^+]*(?:\+[0-9a-f|]+(?:\|~[^+]*)?)*)?')
 FIXLIB = re.compile(r'\bfixlib\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+"([^"]+)"')
 
 
@@ -105,7 +153,7 @@ def fixlib_calls():
     text = (B.REPO / 'module/customize.sh').read_text().replace('\\\n', ' ')
     common = (B.REPO / 'module/common.sh').read_text()
     variables = dict(re.findall(r'^(\w+)=(/\S+)$', text, re.M))
-    variables.update(re.findall(r'^(\w+)="([0-9a-f+|]+)"$', common, re.M))
+    variables.update(re.findall(r'^(\w+_FIX_\w+)="([^"]+)"$', common, re.M))
 
     def value(v):
         v = v.strip("'\"")
@@ -116,7 +164,7 @@ def fixlib_calls():
     for m in FIXLIB.finditer(text):
         src, _dst, _off, orig, new, label = m.groups()
         orig, new = value(orig), value(new)
-        if not re.fullmatch(r'[0-9a-f+|]+', orig) or not re.fullmatch(r'[0-9a-f+|]+', new):
+        if not HEXLIST.fullmatch(orig) or not HEXLIST.fullmatch(new):
             calls.append((value(src), None, label))
             continue
         edits = [list(zip(o.split('|'), n.split('|'))) for o, n in zip(orig.split('+'), new.split('+'))]
@@ -136,9 +184,25 @@ def check_install(dump, r):
             )
             continue
         d = p.read_bytes()
-        counts = [sum(d.count(bytes.fromhex(o)) + d.count(bytes.fromhex(n)) for o, n in e) for e in edits]
+        counts, by_pattern = [], []
+        for i, e in enumerate(edits, 1):
+            count = sum(
+                d.count(bytes.fromhex(o)) + d.count(bytes.fromhex(n)) for o, n in e if not o.startswith('~')
+            )
+            patterns = [o for o, _ in e if o.startswith('~')]
+            if not count and patterns:
+                count = len(find_code(d, patterns[0]))
+                by_pattern += [i] * count
+            counts.append(count)
         if all(c == 1 for c in counts):
             r.add('OK', 'install', label, f'{len(edits)} edit(s), each found once')
+            if by_pattern:
+                r.add(
+                    'NOTE',
+                    'install',
+                    label,
+                    f'edit(s) {by_pattern} only fit by code pattern: list this build',
+                )
         else:
             r.add('FAIL', 'install', label, f'edits found {counts} times (each needs exactly 1)')
 

@@ -1,8 +1,8 @@
 """Smali / manifest / binary patches for the OnePlus camera on LineageOS 24.
 
 Ported from OP15InfinityX/android_device_oneplus_infiniti-camera (OxygenOS 16 era,
-commit c137d20), retargeted to OxygenOS 16.0.10.601 and, since v0.39, to the ColorOS 11.C.80
-camera (CPH2745_17.0.1.201(EX01), app 7.006.295) whose blobs LineageOS ships.
+commit c137d20), retargeted to OxygenOS 16.0.10.601 and, since v0.39, to the ColorOS
+camera whose blobs LineageOS ships (now 11.C.86, CPH2745_17.0.2.301(EX01), app 7.006.410).
 Every patch locates its target by a content anchor and fails loudly if the anchor
 is missing, so a different camera build can never be patched silently.
 """
@@ -281,18 +281,30 @@ def camera_blur_license_path(root):
     return p.name
 
 
+# between two instructions: blank lines and .line markers only
+GAP = r'(?:[ \t]*(?:\.line \d+)?\n)*[ \t]*'
+
+
 def camera_defer_ufs_probe(root):
     """CaptureDeferUtils reads /proc/devinfo/ufs only to blacklist one UFS part
     (KLUFG4LHGC-B0E1) for deferred capture. LineageOS labels that proc node so apps get
     EACCES, and the unguarded read kills the app. Treat the node as absent (= not that part)."""
     p, t = _find(root, 'smali*/**/*.smali', '"/proc/devinfo/ufs"')
+    # new File("/proc/devinfo/ufs").exists(), whatever registers the compiler chose
     pat = re.compile(
-        r'(const-string v1, "/proc/devinfo/ufs"\n.*?invoke-virtual \{v0\}, Ljava/io/File;->exists\(\)Z\n\s*\n?(?:\s*\.line \d+\n)*\s*move-result v1\n(?:\s*\.line \d+\n|\s*\n)*?\s*)if-eqz v1, (:cond_\w+)',
-        re.S,
+        r'(const-string (v\d+), "/proc/devinfo/ufs"\n'
+        + GAP
+        + r'invoke-direct \{(v\d+), \2\}, Ljava/io/File;-><init>\(Ljava/lang/String;\)V\n'
+        + GAP
+        + r'invoke-virtual \{\3\}, Ljava/io/File;->exists\(\)Z\n'
+        + GAP
+        + r'move-result (v\d+)\n'
+        + GAP
+        + r')if-eqz \4, (:cond_\w+)'
     )
-    t2, n = pat.subn(lambda m: m.group(1) + 'goto ' + m.group(2), t, count=1)
+    t2, n = pat.subn(lambda m: m.group(1) + 'goto ' + m.group(5), t)
     if n != 1:
-        raise ValueError('ufs probe not patched')
+        raise ValueError(f'ufs probe: {n} candidates')
     _write(p, t2)
     return p.name
 
@@ -310,20 +322,26 @@ def sdk_session_package_tag(root):
     )
     cls = 'Lcom/oplus/ocs/camera/producer/device/Camera2Impl;'
     proxy = 'Lcom/oplus/ocs/camera/metadata/parameter/CaptureRequestBuilderProxy;'
-    anchor = (
-        f'    iget-object v5, v0, {cls}->mPreviewBuilder:{proxy}\n\n'
-        f'    invoke-virtual {{v5}}, {proxy}->build()Landroid/hardware/camera2/CaptureRequest;'
+    # config.setSessionParameters(mPreviewBuilder.build()), whatever registers the compiler chose
+    anchor = re.compile(
+        r'(iget-object (v\d+), v\d+, '
+        + re.escape(f'{cls}->mPreviewBuilder:{proxy}')
+        + r'\n\n)('
+        + GAP
+        + r'invoke-virtual \{\2\}, '
+        + re.escape(f'{proxy}->build()Landroid/hardware/camera2/CaptureRequest;')
+        + r'\n'
+        + GAP
+        + r'move-result-object (v\d+)\n'
+        + GAP
+        + r'invoke-virtual \{v\d+, \4\}, Landroid/hardware/camera2/params/SessionConfiguration;->setSessionParameters\()'
     )
-    if t.count(anchor) != 1:
-        raise ValueError('session builder anchor not unique')
-    t = t.replace(
-        anchor,
-        (
-            f'    iget-object v5, v0, {cls}->mPreviewBuilder:{proxy}\n\n'
-            f'    invoke-static {{v5}}, {cls}->losAddPackageTag({proxy})V\n\n'
-            f'    invoke-virtual {{v5}}, {proxy}->build()Landroid/hardware/camera2/CaptureRequest;'
-        ),
+    t, n = anchor.subn(
+        lambda m: f'{m.group(1)}    invoke-static {{{m.group(2)}}}, {cls}->losAddPackageTag({proxy})V\n\n{m.group(3)}',
+        t,
     )
+    if n != 1:
+        raise ValueError(f'session builder anchor: {n} candidates')
     t += f'''
 .method private static losAddPackageTag({proxy})V
     .locals 4
@@ -357,11 +375,29 @@ SMALI_DIR = Path(__file__).parent / 'smali'
 
 
 # GalleryHelper's open-in-gallery method: it asks Util whether the OnePlus gallery (Util.H()) is
-# installed and returns false when it isn't (unless a debug flag in Util r1 is set). The item
-# (uri b, mime c, capture time f) is the method's second parameter, moved into v0.
+# installed and returns false when it isn't (unless a debug flag of a util singleton is set). The
+# item (uri b, mime c, capture time f) is the method's second parameter, moved into v0. The match
+# ends right before that return.
 GALLERY_CHECK = re.compile(
     r'invoke-static \{v3, v2\}, Lcom/oplus/camera/util/Util;->\w+\(Landroid/app/Activity;Ljava/lang/String;\)Z\n'
+    + GAP
+    + r'move-result (v\d+)\n'
+    + GAP
+    + r'(?:const/4 (?!\1,)v\d+, 0x0\n'
+    + GAP
+    + r')?if-nez \1, (:cond_\w+)\n'
+    + GAP
+    + r'invoke-static \{\}, (Lcom/oplus/camera/util/\w+;)->\w+\(\)\3\n'
+    + GAP
+    + r'move-result-object (v\d+)\n'
+    + GAP
+    + r'iget-boolean (v\d+), \4, \3->a:Z\n'
+    + GAP
+    + r'if-nez \5, \2\n'
+    + r'(?=\n\s*return v\d+\n)'
 )
+# what LosGalleryFallback.smali reads from the item
+GALLERY_ITEM_FIELDS = ('b:Landroid/net/Uri;', 'c:Ljava/lang/String;', 'f:J')
 DEFER_SAVED_LOG = re.compile(
     r'    invoke-direct/range \{v1 \.\. v7\}, (L[\w/$]+;)-><init>\(Lcom/oplus/camera/CameraManager;Landroid/net/Uri;'
     r'Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z\)V\n'
@@ -387,15 +423,17 @@ def camera_gallery_fallback(root):
     if not sig or 'move-object/from16 v0, p2\n' not in head or 'move-object/from16 v8, p0\n' not in head:
         raise ValueError('GalleryHelper open method changed (item must be p2 -> v0, this in v8)')
     item = sig.group(1)
-    m = re.compile(r'\n\s*return (v\d+)\n').search(t, i)
-    if 'Lcom/oplus/camera/util/r1;->a:Z' not in t[i : m.start()]:
-        raise ValueError('GalleryHelper early return not where expected')
+    fields = _read(next(Path(root).glob(f'smali*/{item[1:-1]}.smali')))
+    gone = [f for f in GALLERY_ITEM_FIELDS if not re.search(r'^\.field public ' + re.escape(f), fields, re.M)]
+    if gone:
+        raise ValueError(f'gallery item {item} has no field {gone}')
+    at = hits[0].end()
     if 'LosGalleryFallback' not in t:
         t = (
-            t[: m.start()]
-            + '\n\n    iget-object v3, v8, Lcom/oplus/camera/helper/GalleryHelper;->a:Landroid/app/Activity;\n\n'
+            t[:at]
+            + '\n    iget-object v3, v8, Lcom/oplus/camera/helper/GalleryHelper;->a:Landroid/app/Activity;\n\n'
             + f'    invoke-static {{v3, v0}}, Lcom/oplus/camera/helper/LosGalleryFallback;->open(Landroid/app/Activity;{item})V\n'
-            + t[m.start() :]
+            + t[at:]
         )
         _write(gh, t)
     for f in ('LosGalleryFallback.smali', 'LosGalleryFallback$Fire.smali'):

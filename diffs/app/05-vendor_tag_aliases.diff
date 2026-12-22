@@ -1,7 +1,7 @@
-diff --git a/smali/kb/s.smali b/smali/kb/s.smali
-index efb82565..545f2242 100644
---- a/smali/kb/s.smali
-+++ b/smali/kb/s.smali
+diff --git a/smali/kb/q.smali b/smali/kb/q.smali
+index 7571f3a4..8c5092c3 100644
+--- a/smali/kb/q.smali
++++ b/smali/kb/q.smali
 @@ -2869,7 +2869,7 @@
      .line 32
      new-instance v0, Landroid/hardware/camera2/CaptureRequest$Key;

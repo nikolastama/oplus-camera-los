@@ -1,17 +1,17 @@
 diff --git a/smali/com/oplus/ocs/camera/producer/device/Camera2Impl.smali b/smali/com/oplus/ocs/camera/producer/device/Camera2Impl.smali
-index c68944a..673819a 100644
+index 87674af..837def3 100644
 --- a/smali/com/oplus/ocs/camera/producer/device/Camera2Impl.smali
 +++ b/smali/com/oplus/ocs/camera/producer/device/Camera2Impl.smali
-@@ -10970,6 +10970,8 @@
-     .line 3270
-     iget-object v5, v0, Lcom/oplus/ocs/camera/producer/device/Camera2Impl;->mPreviewBuilder:Lcom/oplus/ocs/camera/metadata/parameter/CaptureRequestBuilderProxy;
+@@ -11013,6 +11013,8 @@
+     .line 3278
+     iget-object v4, v0, Lcom/oplus/ocs/camera/producer/device/Camera2Impl;->mPreviewBuilder:Lcom/oplus/ocs/camera/metadata/parameter/CaptureRequestBuilderProxy;
  
-+    invoke-static {v5}, Lcom/oplus/ocs/camera/producer/device/Camera2Impl;->losAddPackageTag(Lcom/oplus/ocs/camera/metadata/parameter/CaptureRequestBuilderProxy;)V
++    invoke-static {v4}, Lcom/oplus/ocs/camera/producer/device/Camera2Impl;->losAddPackageTag(Lcom/oplus/ocs/camera/metadata/parameter/CaptureRequestBuilderProxy;)V
 +
-     invoke-virtual {v5}, Lcom/oplus/ocs/camera/metadata/parameter/CaptureRequestBuilderProxy;->build()Landroid/hardware/camera2/CaptureRequest;
+     invoke-virtual {v4}, Lcom/oplus/ocs/camera/metadata/parameter/CaptureRequestBuilderProxy;->build()Landroid/hardware/camera2/CaptureRequest;
  
-     move-result-object v5
-@@ -19123,3 +19125,25 @@
+     move-result-object v4
+@@ -19198,3 +19200,25 @@
      :goto_1
      return-void
  .end method

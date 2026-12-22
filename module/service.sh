@@ -13,15 +13,30 @@ case ",$CUR," in
   *) resetprop -n persist.vendor.camera.privapp.list "${CUR:+$CUR,}com.oplus.camera" ;;
 esac
 
+# Without the health monitor edit, keep every app on the OnePlus layer, as LineageOS does without the
+# module (common.sh, monitor_is_safe). A value the user has set is left alone. In memory only.
+monitor_is_safe || [ -n "$(getprop persist.vendor.camera.oplus_los.route)" ] \
+  || resetprop -n persist.vendor.camera.oplus_los.route 0
+
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
+# Other fixes that no longer fit only cost a feature: say so once
+if [ -f "$MODDIR/.fix_lost" ]; then
+  if [ -z "$(missing_required "$MODDIR")" ]; then
+    notify_user oplus_camera_los_fix "After the LineageOS update, a camera fix no longer fits and is off ($(sed 's|.*/||' "$MODDIR/.fix_lost" | sort -u | tr '\n' ' ')). The camera still works; stabilised or time-lapse video, or face detection, may not. Install a newer version of the module when there is one."
+  fi
+  rm -f "$MODDIR/.fix_lost"
+fi
 # Metamodule copy work post-fs-data.sh couldn't do because the copy wasn't mounted yet (common.sh)
 # This boot then runs on outdated module files: the crash watchdogs below would judge those, not
 # the files the next boot mounts, so they sit this boot out.
-STALE=0
+STALE=0; OUTDATED=
 if [ -f "$MODDIR/.sync_mirror" ]; then
   STALE=1
-  sync_mirror "$MODDIR" && rm -f "$MODDIR/.sync_mirror"
+  # status 0: there is a copy, and this boot mounted it before it was brought up to date
+  sync_mirror "$MODDIR" && rm -f "$MODDIR/.sync_mirror" && OUTDATED=outdated
 fi
+# A LineageOS update may have left a required fix without its place: OnePlus camera off (common.sh)
+camera_guard "$MODDIR" $OUTDATED
 if [ ! -f "$MODDIR/.pruned" ]; then
   prune_mirror "$MODDIR" && touch "$MODDIR/.pruned"
 fi
@@ -75,8 +90,7 @@ if [ -f "$L" ] && [ $STALE = 0 ]; then
       drop_files "$MODDIR" $LAYER_FILES   # wrapper and layer copies (common.sh); also off the refresh list
       echo "$(date) provider_crashes=$N load_errors=$BAD" > "$MODDIR/oemlayer_disabled"
       rm -f "$MODDIR/.pruned"   # next boot removes the layer from the metamodule's copy too
-      cmd notification post -S bigtext -t "OnePlus Camera module" oplus_camera_los \
-        "The OnePlus camera layer made the camera HAL crash, so it has been switched off. Reboot to restore all cameras." >/dev/null 2>&1
+      notify_user oplus_camera_los "The OnePlus camera layer made the camera HAL crash, so it has been switched off. Reboot to restore all other cameras; the OnePlus camera stays off until the module is installed again."
     fi
   done
 fi

@@ -62,11 +62,11 @@ REPLACE_NEEDED = {
 BYTE_EDITS = {
     'odm/lib64/libAlgoProcess.so': (
         (
-            # ColorOS 11.C.80, P010 case (format 0x7fa30c0a) after AHardwareBuffer_lockPlanes():
+            # ColorOS 11.C.86 (11.C.80: 2216696), P010 case (format 0x7fa30c0a) after AHardwareBuffer_lockPlanes():
             #   ldr x9,[sp,#0xf8] (planes[1].data) -> ldr w9,[sp,#0x138] (camApsBufferDesc height)
             #   ldr w12/w13,[sp,#0x104/0x114] (chroma row strides) -> mov w12/w13,w10 (luma stride)
             #   sub x9,x9,x8; sdiv x9,x9,x10 (luma rows from the plane gap) -> (height + 31) & ~31
-            2216696,
+            2218304,
             'e87740f9e97f40f94b008052eaf740b9ec0741b9ed1741b9290108cb880e00f9290dca9a8b2a0429',
             'e87740f9e93b41b94b008052eaf740b9ec030a2aed030a2a297d0011880e00f929691b128b2a0429',
         ),
@@ -249,18 +249,25 @@ def image_key(sources, mkfs, dedupe=True):
     return h.hexdigest()
 
 
+# Compression block size: the ROM's own odm image uses 16 KB too, so the phone's kernel is known to
+# read it. mkfs.erofs's default is 4 KB, which means about four times as many blocks to look up and
+# decompress per file and a worse ratio.
+CLUSTER = 16384
+
+
 def mkfs_command(mkfs, work, source, image, dedupe=True):
     """mkfs.erofs call for <image> from <source> with the labels and modes that build_module.py
     wrote to <work>: lz4hc like the ROM's own odm image (the fastest to decompress, so loading the
     models doesn't slow down), with file tails packed together (erofs in Linux 6.1+), identical
-    data stored once, fixed time and UUID. Dedupe keeps the zip about 0.2 GB smaller (1.94 instead
-    of 2.14 GB, close to GitHub's 2 GiB limit for a release file), but mkfs.erofs can only dedupe
+    data stored once, fixed time and UUID. Dedupe keeps the zip about 0.2 GB smaller (1.88 instead
+    of about 2.1 GB, close to GitHub's 2 GiB limit for a release file), but mkfs.erofs can only dedupe
     on one thread: build_module.py --no-dedupe makes the image on all cores in about half the time,
     for test builds. mkfs.erofs keeps the packed data in a temporary file: build_module.py points
     TMPDIR at <work>."""
     return (
         mkfs,
         '-zlz4hc,12',
+        f'-C{CLUSTER}',
         '-Eztailpacking,fragments' + (',dedupe' if dedupe else ''),
         '-T0',
         f'-U{IMAGE_UUID}',

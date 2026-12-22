@@ -1,8 +1,8 @@
 diff --git a/AndroidManifest.xml b/AndroidManifest.xml
-index 30cdfb03..62a1f62b 100644
+index 7abf2fad..a5a3dbb7 100644
 --- a/AndroidManifest.xml
 +++ b/AndroidManifest.xml
-@@ -373,7 +373,7 @@
+@@ -374,7 +374,7 @@
                  <category android:name="android.intent.category.DEFAULT"/>
              </intent-filter>
          </activity>
@@ -11,7 +11,7 @@ index 30cdfb03..62a1f62b 100644
              <intent-filter>
                  <action android:name="oplus.intent.action.KEY_MAGIC_MESSENGER"/>
              </intent-filter>
-@@ -484,7 +484,7 @@
+@@ -485,7 +485,7 @@
                  <action android:name="android.service.quicksettings.action.QS_TILE"/>
              </intent-filter>
          </service>
@@ -20,7 +20,7 @@ index 30cdfb03..62a1f62b 100644
              <intent-filter>
                  <action android:name="com.oplus.intent.action.CAMERA_BLUE_TOOTH_SCAN_SERVICE"/>
              </intent-filter>
-@@ -504,7 +504,7 @@
+@@ -505,7 +505,7 @@
          </service>
          <provider android:authorities="com.oplus.camera.sticker.db.provider" android:exported="false" android:name="com.oplus.camera.feature.sticker.provider.StickerProvider"/>
          <service android:exported="false" android:name="com.oplus.camera.feature.sticker.download.thumbnail.ThumbDownloadService"/>

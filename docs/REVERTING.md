@@ -12,15 +12,15 @@ Three ways to revert:
 2. **Read or reverse-apply the exact diff.** `diffs/` holds one unified diff per patch, recorded against a fresh apktool decode of the stock file. `git apply -R` reverses one inside a decoded tree.
 3. **Use the stock file.** The checksums below identify the untouched originals in the firmware dump.
 
-## Stock originals (ColorOS CPH2745_17.0.1.201(EX01), 11.C.80)
+## Stock originals (ColorOS CPH2745_17.0.2.301(EX01), 11.C.86)
 
 | File in the firmware dump | sha256 |
 |---|---|
-| `my_product/app/OplusCamera/OplusCamera.apk` (7.006.295) | `5d69459b7b2b15fbe7ea3b1912e16bbb0041ef24ce5b3f064bf9d3aba535e4da` |
-| `my_product/product_overlay/framework/com.oplus.camera.unit.sdk.jar` | `e1354cb85f6157cf5f094c2617f2e87c2936c5b4f5f40758581fb8878b276215` |
+| `my_product/app/OplusCamera/OplusCamera.apk` (7.006.410) | `02efca47d305454187e46e7dd218bb60398b5b6f002c8c46c65a8a11007f1238` |
+| `my_product/product_overlay/framework/com.oplus.camera.unit.sdk.jar` | `9912ccc994b012dca3f1481a62046c8dbc9ec8b77b548f33b3c7d739816a025e` |
 | `my_product/product_overlay/framework/com.oplus.camera.unit.sdk.adapter.jar` | `c33f3a63a868ef632b4a403a669b2b00f2bf7c711c00293edd1f33f6e430ddd3` |
 | `my_product/lib64/libAPSClient-cmd-jni.so` | `559cd5e9fc533cbce3cc3390cecad74127167daaf3e964e0cec424fcbc3eff9c` |
-| `odm/lib64/libAlgoProcess.so` | `57ed7dcdc53e910753c87046a3270d9d6e00ae46a70114c5cc2ae8327c31de88` |
+| `odm/lib64/libAlgoProcess.so` | `1f048a1f8f9cb7afacef6b8b5d7818e1b233374dff0f207eb76196f5059c20e4` |
 
 Byte-level originals of every native edit are stored in `tools/patches.py` (`APS_TARGETS`, `APS_STOCK`), `tools/app_blobs.py` (`BYTE_EDITS`) and in `module/customize.sh` / `module/common.sh` (the `fixlib` calls, `LAYER_FIX_*`, `UILAYER_FIX_*`, `EIS_FIX_*`). LineageOS's own layer is never modified; the module edits private copies.
 
@@ -86,9 +86,9 @@ These patch a copy of the user's own ROM file; the ROM file itself is never modi
 
 | Label | ROM file | Original → fixed bytes |
 |---|---|---|
-| Offline camera service | `/vendor/lib64/vendor.qti.hardware.camera.offlinecamera-service-impl.so` (copy at `/odm/lib64`) | `a88355f8151d40b9bf020071` → `a88355f8152d40b9bf020071` (ColorOS 11.C.80) |
+| Offline camera service | `/vendor/lib64/vendor.qti.hardware.camera.offlinecamera-service-impl.so` (copy at `/odm/lib64`) | `a88355f8151d40b9bf020071` → `a88355f8152d40b9bf020071` (ColorOS 11.C.80), `a8035ef8191d40b93f030071` → `a8035ef8192d40b93f030071` (ColorOS 11.C.86) |
 | libEIS SnapAlloc format | `/odm/lib64/libEIS.so` (overlaid) | five `ldr w4,[xN,#0x2c]` → `#0x34` (`EIS_FIX_*`). On the phone: delete `/data/adb/modules/oplus_camera_los/system/odm/lib64/libEIS.so` and reboot. |
-| Camera face detection (FDManager) | `/odm/etc/camera/CameraHWConfiguration.config` (overlaid) | `fdSupport = FALSE;` → `fdSupport = TRUE;\n`. Comment out the `fixlib` call to keep LineageOS's setting (face detection off for every app). On the phone: delete `/data/adb/modules/oplus_camera_los/system/odm/etc/camera/CameraHWConfiguration.config` and reboot. |
+| Camera HW config (face detection, health monitor) | `/odm/etc/camera/CameraHWConfiguration.config` (overlaid) | `fdSupport = FALSE;` → `fdSupport = TRUE;\n`; `AllowOplusHealthMoniterAbort    = TRUE;` → `AllowOplusHealthMoniterAbort   = FALSE;`. Comment out the `fixlib` call to keep LineageOS's setting (face detection off for every app). On the phone: delete `/data/adb/modules/oplus_camera_los/system/odm/etc/camera/CameraHWConfiguration.config` and reboot. |
 
 ## 4b. Isolation (v0.32)
 

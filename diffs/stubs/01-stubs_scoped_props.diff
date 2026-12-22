@@ -75,7 +75,7 @@ index 65a0ad8..c573466 100644
  
 diff --git a/smali/com/oplus/camera/los/LosProps.smali b/smali/com/oplus/camera/los/LosProps.smali
 new file mode 100644
-index 0000000..67eda23
+index 0000000..9fb3454
 --- /dev/null
 +++ b/smali/com/oplus/camera/los/LosProps.smali
 @@ -0,0 +1,198 @@
@@ -111,7 +111,7 @@ index 0000000..67eda23
 +    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 +    move-result v1
 +    if-eqz v1, :n1
-+    const-string v0, "25"
++    const-string v0, "26"
 +    return-object v0
 +    :n1
 +    const-string v0, "ro.build.version.oplusrom"

@@ -30,7 +30,7 @@
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v1
     if-eqz v1, :n1
-    const-string v0, "25"
+    const-string v0, "26"
     return-object v0
     :n1
     const-string v0, "ro.build.version.oplusrom"

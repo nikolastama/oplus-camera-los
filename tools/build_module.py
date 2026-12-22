@@ -38,6 +38,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 import app_blobs as A  # noqa: E402
+import baseline_profile as B  # noqa: E402
 import patches as P  # noqa: E402
 
 APP_PATCHES = [
@@ -115,6 +116,14 @@ def shown(cmd):
 JAVA = ('java', '-Dline.separator=\n')
 
 
+def find_sh():
+    """sh for the syntax check of the module's scripts. On Windows it comes with Git, which usually
+    isn't on PATH as a whole."""
+    git = shutil.which('git')
+    near = [p / d / 'sh.exe' for p in Path(git).resolve().parents for d in ('bin', 'usr/bin')] if git else []
+    return shutil.which('sh') or next((str(p) for p in near if p.is_file()), None)
+
+
 def run(*cmd, env=None):
     print('  $', shown(cmd)[:160])
     subprocess.run(
@@ -185,6 +194,9 @@ def main():
             ap.error(f'--{need.replace("_", "-")} is required')
     if not args.ks_pass:
         ap.error('set the keystore password in OPLUS_CAMERA_KS_PASS')
+    shell = find_sh()
+    if not shell:
+        ap.error('sh not found: install Git for Windows or put sh on PATH')
     known = {f.__name__ for f in APP_PATCHES + SDK_PATCHES + ADAPTER_PATCHES + STUBS_PATCHES} | {
         'apsclient_force_java_heif',
         'app_blobs',
@@ -300,6 +312,9 @@ def main():
     print('[4/6] camera app')
     apk = src(dump, APK_SRC)
     apktool_patch(args, apk, work / 'app', APP_PATCHES, work / 'OplusCamera-unsigned.apk')
+    # rebuilding changed every dex file's checksum: without this ART ignores the start-up profile
+    kept, lost = B.update(apk, work / 'OplusCamera-unsigned.apk')
+    print(f'  start-up profile: {kept} entries moved to the rebuilt app, {lost} of removed code dropped')
     run(
         'java',
         '-jar',
@@ -318,6 +333,8 @@ def main():
         args.ks_pass,
     )
     app = S / 'system_ext/priv-app/OplusCamera'
+    if not B.matches(next((work / 'signed').glob('*-aligned-signed.apk'))):
+        raise SystemExit("the start-up profile doesn't match the signed app")
     (app / 'lib/arm64').mkdir(parents=True, exist_ok=True)
     shutil.copy2(next((work / 'signed').glob('*-aligned-signed.apk')), app / 'OplusCamera.apk')
     with zipfile.ZipFile(apk) as z:  # native libs live next to the APK (system-app layout)
@@ -332,7 +349,7 @@ def main():
     if any('/system/vendor/' in p.as_posix() for p in files):
         raise SystemExit('module must not ship /vendor files')
     for sh in mod.glob('*.sh'):
-        run('sh', '-n', sh)
+        run(shell, '-n', sh)
     every = sorted(p for p in mod.rglob('*') if p.is_file())  # the zip's contents, scripts included
     (out / 'MANIFEST.sha256').write_text(
         ''.join(f'{sha(p)}  {p.relative_to(mod).as_posix()}\n' for p in every),

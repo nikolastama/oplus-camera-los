@@ -1,7 +1,7 @@
-diff --git a/smali_classes12/lh/d.smali b/smali_classes12/lh/d.smali
-index 93c1e0d0..d17aba98 100644
---- a/smali_classes12/lh/d.smali
-+++ b/smali_classes12/lh/d.smali
+diff --git a/smali_classes12/mh/d.smali b/smali_classes12/mh/d.smali
+index 805c2eb6..9d8f61b8 100644
+--- a/smali_classes12/mh/d.smali
++++ b/smali_classes12/mh/d.smali
 @@ -166,7 +166,7 @@
      move-result-object v6
  

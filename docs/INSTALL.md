@@ -2,9 +2,9 @@
 
 ## Requirements
 
-- OnePlus 15 (`infiniti`) on **official LineageOS 24**. The installer checks the device and ROM from the build.prop files and refuses anything else. It needs a build with **ColorOS 11.C.80 blobs** (from late November 2026): the camera app comes from that same ColorOS firmware and works with its camera HAL and layer. Older builds with OxygenOS 11.A blobs are refused (use v0.38 there).
+- OnePlus 15 (`infiniti`) on **official LineageOS 24**. The installer checks the device and ROM from the build.prop files and refuses anything else. It needs a build with **ColorOS 11.C.86 blobs** (from 21 December 2026): the camera app comes from that same ColorOS firmware and works with its camera HAL and layer. Older builds with OxygenOS 11.A blobs are refused (use v0.38 there); for builds with ColorOS 11.C.80 blobs use v0.39.
 - **KernelSU or KernelSU-Next** with a metamodule that mounts module files. The module is developed and tested with **meta-overlayfs** (the official reference metamodule).
-- Free space: about **2.2 GB in `/data/adb`** for the module, of which about 0.3 GB also go into the metamodule's image. Since LineageOS stopped shipping the camera app's own models and libraries, the module carries them (2.4 GB: ≈0.9 GB of libraries, ≈1.5 GB of models; the largest, `hybridraw_models/unet.bix`, is 514 MB) in a compressed read-only image of 1.66 GB. It stays in the module folder and is mounted at boot, so they don't count against meta-overlayfs's image (2 GB by default for all modules). The installer checks the image's free space for the rest before anything is copied and stops with a message if it doesn't fit.
+- Free space: about **2.2 GB in `/data/adb`** for the module, of which about 0.3 GB also go into the metamodule's image. Since LineageOS stopped shipping the camera app's own models and libraries, the module carries them (2.4 GB: ≈0.9 GB of libraries, ≈1.5 GB of models; the largest, `hybridraw_models/unet.bix`, is 514 MB) in a compressed read-only image of 1.68 GB. It stays in the module folder and is mounted at boot, so they don't count against meta-overlayfs's image (2 GB by default for all modules). The installer checks the image's free space for the rest before anything is copied and stops with a message if it doesn't fit.
 
 ## Install
 
@@ -45,7 +45,7 @@ services. The gesture above replaces it.
 
 **Module update:** flash the new zip over the installed one and reboot. Your camera settings are kept. The install also clears out any files from older versions that the metamodule still has in its own copy of the module (see ARCHITECTURE.md, "Metamodule copy").
 
-The app is signed with the module key, so it updates in place. Changing the signing key (for example by building with your own key) means removing the old version first.
+The app is signed with the module key, so it updates in place. **v0.41-beta uses a new key:** when coming from v0.40 or older, remove the old module, reboot, then install the new one. This resets the camera's settings; photos stay. The same applies when you build with your own key.
 
 ## Remove
 

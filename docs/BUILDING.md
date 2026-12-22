@@ -7,7 +7,7 @@
 - [uber-apk-signer](https://github.com/patrickfav/uber-apk-signer) 1.3.0 (`uber-apk-signer.jar`)
 - [erofs-utils](https://github.com/erofs/erofs-utils) 1.8+ (`mkfs.erofs` on `PATH`, or `--mkfs-erofs <path>`) for the image of the camera app's files
 - the signing keystore (not in the repo). Keep using the same key: a different key means the old app must be removed before the new one installs.
-- the extracted ColorOS firmware for the OnePlus 15 the LineageOS build takes its blobs from (`CPH2745_11.C.80`, ColorOS `CPH2745_17.0.1.201(EX01)`): the `my_product`, `odm`, `system_ext` and `system` partitions, extracted with their SELinux labels. `extract.erofs` (erofs-utils) writes them to `<partition>/config/<partition>_file_contexts`; the build needs `odm/config/odm_file_contexts` to label the camera app's files. Any payload dumper that extracts the images works.
+- the extracted ColorOS firmware for the OnePlus 15 the LineageOS build takes its blobs from (`CPH2745_11.C.86`, ColorOS `CPH2745_17.0.2.301(EX01)`): the `my_product`, `odm`, `system_ext` and `system` partitions, extracted with their SELinux labels. `extract.erofs` (erofs-utils) writes them to `<partition>/config/<partition>_file_contexts`; the build needs `odm/config/odm_file_contexts` to label the camera app's files. Any payload dumper that extracts the images works.
 - optional: `clang` + `lld` to rebuild the wrapper (`tools/oemwrap/build.sh`)
 
 ## Build
@@ -18,7 +18,7 @@ python3 tools/build_module.py \
   --out out \
   --apktool /path/to/apktool.jar \
   --signer /path/to/uber-apk-signer-1.3.0.jar \
-  --keystore /path/to/oplus-camera-module.jks --ks-alias opluscam
+  --keystore /path/to/oplus-camera-module-v2.jks --ks-alias opluscam
 ```
 
 The keystore password comes from the environment variable `OPLUS_CAMERA_KS_PASS` (for example `read -rs OPLUS_CAMERA_KS_PASS; export OPLUS_CAMERA_KS_PASS`), so it doesn't end up in your shell history. `--out` may be an existing folder: only the build's own `work/` and `module/` inside it are replaced.

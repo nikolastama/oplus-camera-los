@@ -11,10 +11,10 @@ below, any other key falls through to the real system property. Edit PROPS, then
 
 from pathlib import Path
 
-# Values from ColorOS CPH2745_17.0.1.201(EX01) (11.C.80); persist.camera.override_* are not in its props.
+# Values from ColorOS CPH2745_17.0.2.301(EX01) (11.C.86); persist.camera.override_* are not in its props.
 PROPS = {
     'ro.build.version.oplus.api': '40',
-    'ro.build.version.oplus.sub_api': '25',
+    'ro.build.version.oplus.sub_api': '26',
     'ro.build.version.oplusrom': 'V17.0.0',
     'ro.oplus.system.camera.name': 'com.oplus.camera',
     'ro.oplus.camera.defercap.support': '1',  # required: the app throws without it

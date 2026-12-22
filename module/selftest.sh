@@ -171,6 +171,7 @@ WE=$(echo "$LA" | grep -c " E OplusCamLosWrap")
 ROUTE=$(echo "$LA" | grep -c "OplusCamLosWrap.*session moved to Qualcomm")
 [ "$ROUTE" -eq 0 ] && result PASS "all sessions stayed on the OnePlus layer" ||
   result NOTE "$ROUTE session(s) were moved to Qualcomm's HAL (expected only for other apps)"
+[ -f "$MODDIR/.camera_off" ] && result FAIL "the module has switched the OnePlus camera off: a LineageOS update changed files a required fix needs (fixes.log)"
 [ -f "$MODDIR/oemlayer_disabled" ] && result FAIL "the boot watchdog has switched the OnePlus layer off: $(cat "$MODDIR/oemlayer_disabled")"
 # The camera app's own libraries and models: mounted from the module folder (post-mount.sh)
 for d in /odm/lib64 /odm/etc/camera; do
