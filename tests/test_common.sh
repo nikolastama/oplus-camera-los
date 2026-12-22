@@ -5,6 +5,7 @@ set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$REPO/module/common.sh"
+chcon() { :; }   # no SELinux here; under dash, set -e would end the functions at a failed chcon
 METAMODULE_MNTS="$T/mm1 $T/mm2 $T/absent"
 
 # the current module ships system/system_ext/a and system/odm/lib64/x
