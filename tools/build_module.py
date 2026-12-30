@@ -2,11 +2,10 @@
 """Build the KernelSU module zip from a ColorOS firmware dump.
 
     python3 tools/build_module.py --dump <dump root> --out out/ \
-        --apktool apktool.jar --signer uber-apk-signer.jar \
-        --keystore keys/oplus-camera-module.jks --ks-alias opluscam
+        --apktool apktool.jar --signer uber-apk-signer.jar
 
-The keystore password is read from the environment variable OPLUS_CAMERA_KS_PASS (or --ks-pass,
-which leaves it in your shell history).
+The app is signed with the release key (tools/signing.py). To use a key of your own, pass --keystore,
+--ks-alias and --any-key, with the password in the environment variable OPLUS_CAMERA_KS_PASS.
 
 <dump root> holds the extracted partitions (my_product/, odm/, system_ext/, ...). Both layouts
 are accepted: <root>/my_product/app/... and the dumper's <root>/my_product/my_product/app/....
@@ -40,6 +39,7 @@ sys.path.insert(0, str(HERE))
 import app_blobs as A  # noqa: E402
 import baseline_profile as B  # noqa: E402
 import patches as P  # noqa: E402
+import signing  # noqa: E402
 
 APP_PATCHES = [
     P.camera_font,
@@ -54,11 +54,23 @@ APP_PATCHES = [
     P.camera_no_telemetry,
     P.camera_hide_dead_settings,
     P.camera_scoped_props,
+    P.private_stub_classes,  # last of the smali patches: their anchors use the original names
     P.camera_drop_embedded_libs,
 ]
-SDK_PATCHES = [P.sdk_runtime, P.sdk_facebeauty_path, P.sdk_session_package_tag, P.vendor_tag_aliases]
-ADAPTER_PATCHES = [P.sdk_facebeauty_path, P.vendor_tag_aliases]
-STUBS_PATCHES = [P.stubs_scoped_props, P.stubs_framework_classes, P.stubs_surfaceext_jni]
+SDK_PATCHES = [
+    P.sdk_runtime,
+    P.sdk_facebeauty_path,
+    P.sdk_session_package_tag,
+    P.vendor_tag_aliases,
+    P.private_stub_classes,
+]
+ADAPTER_PATCHES = [P.sdk_facebeauty_path, P.vendor_tag_aliases, P.private_stub_classes]
+STUBS_PATCHES = [
+    P.stubs_scoped_props,
+    P.stubs_framework_classes,
+    P.stubs_surfaceext_jni,
+    P.private_stub_classes,
+]
 
 APK_SRC = 'my_product/app/OplusCamera/OplusCamera.apk'
 SDK_SRC = 'my_product/product_overlay/framework/com.oplus.camera.unit.sdk.jar'
@@ -173,8 +185,9 @@ def main():
     ap.add_argument('--out', default=REPO / 'out', type=Path)
     ap.add_argument('--apktool')
     ap.add_argument('--signer', help='uber-apk-signer jar')
-    ap.add_argument('--keystore')
-    ap.add_argument('--ks-alias', default='opluscam')
+    ap.add_argument('--keystore', help='default: the release key (tools/signing.py)')
+    ap.add_argument('--ks-alias', default=signing.ALIAS)
+    ap.add_argument('--any-key', action='store_true', help='allow a key other than the release key')
     ap.add_argument('--mkfs-erofs', default=shutil.which('mkfs.erofs'), help='mkfs.erofs (erofs-utils 1.7+)')
     ap.add_argument(
         '--no-dedupe',
@@ -192,7 +205,14 @@ def main():
         print(f'app_blobs: {len(A.paths())} files from tools/app_blobs.txt; fixups:', ' '.join(A.fixups()))
         print('components disabled:', ' '.join(P.OEM_ONLY_COMPONENTS))
         return
-    for need in ('dump', 'apktool', 'signer', 'keystore'):
+    if not args.keystore:
+        args.keystore, password = signing.release_key()
+        if not args.keystore:
+            ap.error(
+                f'no release key in {signing.folder()} (tools/signing.py): restore it, or pass --keystore'
+            )
+        args.ks_pass = password
+    for need in ('dump', 'apktool', 'signer'):
         if not getattr(args, need):
             ap.error(f'--{need.replace("_", "-")} is required')
     if not args.ks_pass:
@@ -214,6 +234,11 @@ def main():
         if c not in P.OEM_ONLY_COMPONENTS:
             ap.error(f'{c} is not in OEM_ONLY_COMPONENTS')
         P.OEM_ONLY_COMPONENTS.remove(c)
+    if not args.any_key:
+        try:
+            signing.check(args.keystore, args.ks_alias, args.ks_pass)
+        except ValueError as e:
+            ap.error(str(e))
     dump, out = args.dump.resolve(), args.out.resolve()
     work, mod = out / 'work', out / 'module'
     # only ever delete what an earlier build put there, never the --out folder itself
@@ -316,7 +341,8 @@ def main():
     apk = src(dump, APK_SRC)
     apktool_patch(args, apk, work / 'app', APP_PATCHES, work / 'OplusCamera-unsigned.apk')
     # rebuilding changed every dex file's checksum: without this ART ignores the start-up profile
-    kept, lost = B.update(apk, work / 'OplusCamera-unsigned.apk')
+    renamed = None if 'private_stub_classes' in args.skip else P.private_type
+    kept, lost = B.update(apk, work / 'OplusCamera-unsigned.apk', renamed)
     print(f'  start-up profile: {kept} entries moved to the rebuilt app, {lost} of removed code dropped')
     run(
         'java',

@@ -1,6 +1,16 @@
 # Changelog
 
-## v0.41-beta (survives more LineageOS updates; not tested on a phone)
+## v0.42-beta (crDroid)
+
+On a OnePlus 15 with crDroid 13.2 the camera opens and saves main-camera photos without crashes or lost frames in the log. Portrait, video and the front camera are not confirmed there. v0.41 is confirmed on LineageOS; v0.42 was checked against LineageOS's sources of 28 December 2026 but not run on it.
+
+- **New, permanent signing key.** Coming from v0.41 or older: remove the old module, reboot, then install this one (the camera's settings are reset, photos stay). The build now finds the key by itself and refuses any other (`tools/signing.py`), so later versions update in place.
+- Works with **crDroid 13 (Android 17)** besides LineageOS 24. crDroid uses LineageOS's device trees and the same ColorOS 11.C.86 blobs: every install-time fix fits the files of crDroid 13.2 (28 December 2026). The installer now accepts it (`ro.crdroid.version` 17.x).
+- crDroid's framework has 196 classes of the same names as the module's stubs jar, and Android prefers those: the camera's own props would have been ignored and methods it calls would have been missing. The module's classes now have private names (`private_stub_classes`, docs/PATCHES.md), so they no longer depend on the ROM.
+- The one-time precompile after the first boot also runs on crDroid, which leaves the camera at `run-from-apk` instead of `verify`.
+- Messages, debug bundle and self-test name the ROM instead of assuming LineageOS.
+
+## v0.41-beta (survives more LineageOS updates)
 
 - The fixes of LineageOS's native camera libraries (offline camera service, OnePlus layer zoom, libEIS) no longer depend on the exact bytes of one build. If none of the known builds matches, a description of the instructions finds the place whatever registers and addresses the compiler picked (`find_code` in `module/common.sh`). It must match exactly the expected number of times, or nothing is changed. Checked on the ColorOS 11.C.80 and 11.C.86 files: the results are byte-identical to the hand-made edits.
 - If a LineageOS update changes a file so much that a fix the OnePlus camera needs no longer fits (offline camera service or the layer), the module switches the OnePlus camera app off and says why, instead of letting it take black photos. The app's settings are kept, LineageOS's camera keeps working, and the app is switched on again once the fixes fit (usually after installing a newer module). Losing an optional fix only shows a notification.

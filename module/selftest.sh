@@ -51,7 +51,8 @@ log_since() { logcat -d -b "${2:-all}" -v threadtime -T "$1" 2>/dev/null; }
 
 : > "$REPORT"
 say "OnePlus Camera self-test $(grep ^version= "$MODDIR/module.prop" | cut -d= -f2), $(date)"
-ROMV=$(getprop ro.lineage.display.version)
+ROMV=$(getprop ro.lineage.display.version); CRV=$(getprop ro.crdroid.display.version)
+[ -n "$CRV" ] && ROMV="crDroid $CRV"
 say "ROM ${ROMV:+$ROMV, }build $(getprop ro.build.display.id) ($(getprop ro.build.version.incremental))"
 say ""
 

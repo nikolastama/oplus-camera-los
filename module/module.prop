@@ -1,6 +1,6 @@
 id=oplus_camera_los
 name=OnePlus Camera for LineageOS (OnePlus 15)
-version=v0.41-beta (ColorOS 11.C.86)
-versionCode=48
+version=v0.42-beta (ColorOS 11.C.86)
+versionCode=50
 author=Nikola
-description=Stock OnePlus 15 camera (ColorOS 11.C.86) on LineageOS 24 with ColorOS blobs for infiniti. Removing the module removes the app, its data, its props and its policy.
+description=Stock OnePlus 15 camera (ColorOS 11.C.86) on LineageOS 24 and crDroid (Android 17) with ColorOS blobs for infiniti. Removing the module removes the app, its data, its props and its policy.

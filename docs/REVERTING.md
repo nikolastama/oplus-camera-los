@@ -96,6 +96,7 @@ These patch a copy of the user's own ROM file; the ROM file itself is never modi
 |---|---|
 | Third-party sessions reopened on Qualcomm's HAL (wrapper proxy) | at runtime: `setprop persist.vendor.camera.oplus_los.route 0`; permanently: build the wrapper from `history`'s v0.31 `oemwrap.c` (in git history) |
 | Camera props answered in-process (`stubs_scoped_props`, `camera_scoped_props`) | `--skip stubs_scoped_props --skip camera_scoped_props` and put the props from `tools/gen_losprops.py` back into `module/system.prop` |
+| Stub classes under private names (`private_stub_classes`, v0.42) | `--skip private_stub_classes` (applies to the app, both SDK jars and the stubs jar together); the camera then doesn't work on crDroid |
 | 16 MB log buffers only in debug mode | `touch /data/adb/modules/oplus_camera_los/debug` |
 
 ## 4c. Less system-wide impact (v0.37)

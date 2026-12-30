@@ -22,7 +22,7 @@ until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
 # Other fixes that no longer fit only cost a feature: say so once
 if [ -f "$MODDIR/.fix_lost" ]; then
   if [ -z "$(missing_required "$MODDIR")" ]; then
-    notify_user oplus_camera_los_fix "After the LineageOS update, a camera fix no longer fits and is off ($(sed 's|.*/||' "$MODDIR/.fix_lost" | sort -u | tr '\n' ' ')). The camera still works; stabilised or time-lapse video, or face detection, may not. Install a newer version of the module when there is one."
+    notify_user oplus_camera_los_fix "After the ROM update, a camera fix no longer fits and is off ($(sed 's|.*/||' "$MODDIR/.fix_lost" | sort -u | tr '\n' ' ')). The camera still works; stabilised or time-lapse video, or face detection, may not. Install a newer version of the module when there is one."
   fi
   rm -f "$MODDIR/.fix_lost"
 fi
@@ -48,14 +48,14 @@ tighten_dirs "$MODDIR"
 # camera ran interpreted/JIT until Android's idle-and-charging job compiled it. Jetpack's documented
 # sequence: ProfileInstaller (inside the app) installs the app's bundled baseline profile, then
 # ART compiles just the code that profile lists (speed-profile: small, quick). Only while the
-# camera is still at "verify" (left alone if Android already compiled it), once per ROM build and
-# APK, a minute after boot in the background. The compiled code and profile are Android's usual
-# files for the app; uninstall.sh removes them with the app.
+# camera is still at "verify" (crDroid: "run-from-apk"), so it is left alone if Android already compiled
+# it. Once per ROM build and APK, a minute after boot in the background. The compiled code and
+# profile are Android's usual files for the app; uninstall.sh removes them with the app.
 precompile() {
   _pc_key="$(getprop ro.build.fingerprint) $(stat -c %Y /system_ext/priv-app/OplusCamera/OplusCamera.apk 2>/dev/null)"
   [ "$(cat "$MODDIR/.precompiled" 2>/dev/null)" = "$_pc_key" ] && return 0
   sleep 60
-  dumpsys package "$PKG" 2>/dev/null | grep -m1 -q '\[status=verify\]' || return 0
+  dumpsys package "$PKG" 2>/dev/null | grep -m1 -qE '\[status=(verify|run-from-apk)\]' || return 0
   echo "$_pc_key" > "$MODDIR/.precompiled"   # one attempt, even if it fails
   am broadcast -f 0x20 -a androidx.profileinstaller.action.INSTALL_PROFILE \
     -n "$PKG/androidx.profileinstaller.ProfileInstallReceiver" >/dev/null 2>&1

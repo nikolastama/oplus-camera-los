@@ -19,7 +19,7 @@ Removing the module deletes these bundles. A bundle can contain device identifie
 |---|---|
 | Camera closes immediately; log shows `Unable to open '/system_ext/priv-app/OplusCamera/OplusCamera.apk'`, or a crash in `handleBindApplication` with `Resources.getConfiguration()` on a null object | KernelSU unmounts modules for the camera. Turn off **Umount modules** for `com.oplus.camera` (and check Zygisk denylists). |
 | No camera icon | Same for your launcher. |
-| The OnePlus camera disappeared after a LineageOS update, with the notification "This LineageOS version changed camera files the module can't fix yet" | A fix the camera can't work without no longer fits, so the module disabled the app (your settings are kept). Install a newer module version; `fixes.log` in the module folder names the file. |
+| The OnePlus camera disappeared after a LineageOS update, with the notification "This ROM version changed camera files the module can't fix yet" | A fix the camera can't work without no longer fits, so the module disabled the app (your settings are kept). Install a newer module version; `fixes.log` in the module folder names the file. |
 | Zoom buttons do nothing / glitchy lens switching; log full of `m_pOplusCbOps is NULL` | The OnePlus layer isn't loaded. Check `summary.txt` → `layer`. If files are missing, look at the install log or `oemlayer_disabled` (watchdog). Reinstall the module. |
 | Black photos | Offline-service fix not applied (`summary.txt` → library fixes). Since v0.41 the module switches the camera off in that case. See MAINTAINING.md B. |
 | HDR photos blurry / IPE crash | libAlgoProcess fix not applied. |

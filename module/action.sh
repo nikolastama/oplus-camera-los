@@ -65,7 +65,7 @@ OUT=/sdcard/Download/oplus-camera-debug-$TS.tar.gz
 
 {
   echo "== module $(grep ^version= "$MODDIR/module.prop")"
-  echo "== kernel $(uname -r)"; getprop ro.lineage.version; getprop ro.build.fingerprint
+  echo "== kernel $(uname -r)"; getprop ro.lineage.version; getprop ro.crdroid.display.version; getprop ro.build.fingerprint
   echo "== layer"; ls -laZ /odm/lib64/hw/camera.oemlayer.v2.so /odm/lib64/camera.oemlayer.v2.so /odm/lib64/camera.oemlayer.uilaye2.so /odm/lib64/libOplusSecurity.so 2>&1
   echo "== mounts on /vendor /odm /system_ext (mountinfo)"; grep -E " /(vendor|odm|system_ext)(/| )" /proc/self/mountinfo | cut -c1-400
   echo "== overlay mounts"; grep -E " overlay " /proc/self/mountinfo | cut -c1-500

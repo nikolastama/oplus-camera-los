@@ -1,12 +1,13 @@
 <div align="center">
 
-# 📷 OnePlus Camera for LineageOS
+# 📷 OnePlus Camera for LineageOS and crDroid
 
-**The stock OnePlus 15 camera on official LineageOS 24.**
+**The stock OnePlus 15 camera on official LineageOS 24 and crDroid for Android 17.**
 
 [![Download](https://img.shields.io/github/v/release/nikolastama/oplus-camera-los?label=download&style=for-the-badge)](https://github.com/nikolastama/oplus-camera-los/releases/latest)
 ![Device](https://img.shields.io/badge/OnePlus_15-infiniti-F5010C?style=for-the-badge)
 ![ROM](https://img.shields.io/badge/LineageOS-24-167C80?style=for-the-badge)
+![ROM](https://img.shields.io/badge/crDroid-Android_17-2A2A2A?style=for-the-badge)
 
 </div>
 
@@ -18,7 +19,7 @@ A systemless KernelSU module that brings the OnePlus camera app (from ColorOS 11
 
 ## Requirements
 
-OnePlus 15 (`infiniti`) · official LineageOS 24 with ColorOS 11.C.86 blobs · KernelSU or KernelSU-Next · [meta-overlayfs](https://github.com/KernelSU-Modules-Repo/meta-overlayfs/releases/tag/v1.3.1) metamodule
+OnePlus 15 (`infiniti`) · official LineageOS 24 or crDroid 13 (Android 17), with ColorOS 11.C.86 blobs · KernelSU or KernelSU-Next · [meta-overlayfs](https://github.com/KernelSU-Modules-Repo/meta-overlayfs/releases/tag/v1.3.1) metamodule
 
 ## Install
 
@@ -26,7 +27,7 @@ OnePlus 15 (`infiniti`) · official LineageOS 24 with ColorOS 11.C.86 blobs · K
 2. Download the zip from **[Releases](https://github.com/nikolastama/oplus-camera-los/releases/latest)**, install it in KernelSU → Modules, then reboot.
 3. In KernelSU → Superuser, open the ⋮ menu and turn on **Show system apps**. Open **Camera** and turn **Umount modules** off. Do the same for your launcher (Trebuchet on Lineage) if *Umount modules by default* is on.
 
-**Update:** install the new zip over the old one. (Coming from v0.40 or older: remove the old module and reboot first; the signing key changed.) **Remove:** delete the module and reboot.
+**Update:** install the new zip over the old one. (Coming from v0.41 or older: remove the old module and reboot first; the signing key changed.) **Remove:** delete the module and reboot.
 
 Problems? Press the module's **Action** button to save a debug bundle, then see [Troubleshooting](docs/TROUBLESHOOTING.md).
 

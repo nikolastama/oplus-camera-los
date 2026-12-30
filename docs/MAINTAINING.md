@@ -72,4 +72,4 @@ The module depends on these parts of the ROM. Check each after LineageOS changes
 
 ## Signing key
 
-The app is signed with the module key (`alias opluscam`). Keep the keystore and password safe and out of the repository (`.gitignore` blocks `*.jks`). The key was replaced in v0.41-beta, because the password of the previous one was lost. Losing it only means users have to remove the old module before installing a build signed with a new key.
+The app is signed with the release key in `~/oplus-camera-signing`: `release.jks` (alias `opluscam`) and `password.txt`. The build finds both by itself and stops if the certificate isn't the one in `tools/signing.py`, so every release has the same signature. Back up the whole folder and keep it out of the repository (`.gitignore` blocks `*.jks`). On a new computer, copy the folder back or point `OPLUS_CAMERA_SIGNING` at it. The key dates from v0.42-beta, because the passwords of the two before it were lost; losing it means users have to remove the module before the next version installs.

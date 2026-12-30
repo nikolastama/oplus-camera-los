@@ -12,12 +12,18 @@ fileprop() {
 }
 DEVICE=$(fileprop ro.lineage.device)
 LOSVER=$(fileprop ro.lineage.build.version)
+# crDroid is built from LineageOS's device tree and blobs, but has its own version props instead of
+# ro.lineage.build.version. ro.crdroid.version is the Android version it is based on (17.0).
+CRVER=$(fileprop ro.crdroid.version)
 PRODDEV=$(cat /system/build.prop /system_ext/etc/build.prop /product/etc/build.prop /vendor/build.prop /odm/etc/build.prop 2>/dev/null \
   | grep -m1 -oE '^ro\.product\.([a-z_]+\.)?device=OP611FL1' | cut -d= -f2)
-ui_print "  device: ${DEVICE:-?} ($PRODDEV)  LineageOS: ${LOSVER:-none}  SDK: $API"
+ui_print "  device: ${DEVICE:-?} ($PRODDEV)  LineageOS: ${LOSVER:-none}  crDroid: ${CRVER:-none}  SDK: $API"
 
 [ "$DEVICE" = infiniti ] || [ "$PRODDEV" = OP611FL1 ] || abort "! This module is only for the OnePlus 15 (infiniti)."
-case "$LOSVER" in 24.*) ;; *) abort "! This module is built for LineageOS 24 only (found '${LOSVER:-none}')." ;; esac
+case "$LOSVER/$CRVER" in
+  24.*/*|/17.*) ;;
+  *) abort "! This module is built for LineageOS 24 and crDroid for Android 17 only (found LineageOS '${LOSVER:-none}', crDroid '${CRVER:-none}')." ;;
+esac
 [ "$ARCH" = arm64 ] || abort "! arm64 only"
 [ -e /vendor/lib64/hw/camera.qcom.core.so ] || abort "! Qualcomm camera HAL not found on this ROM"
 
@@ -28,11 +34,11 @@ case "$LOSVER" in 24.*) ;; *) abort "! This module is built for LineageOS 24 onl
 # from /odm/lib64 (made below, after the fix helpers). All of the module's HAL-side files live on
 # /odm (searched before /vendor by both libhardware and the vendor linker), so nothing under
 # /vendor is ever overlaid.
-[ -f /odm/lib64/hw/camera.oemlayer.v2.so ] || abort "! This version needs a LineageOS build with ColorOS camera blobs (it ships /odm/lib64/hw/camera.oemlayer.v2.so). Update LineageOS first."
+[ -f /odm/lib64/hw/camera.oemlayer.v2.so ] || abort "! This version needs a LineageOS or crDroid build with ColorOS camera blobs (it ships /odm/lib64/hw/camera.oemlayer.v2.so). Update the ROM first."
 OEMLAYER="$MODPATH/system/odm/lib64/hw/camera.oemlayer.v2.so"
 if [ -f "$OEMLAYER" ] && [ "$(getprop ro.hardware.camera)" != oemlayer.v2 ] \
    && ! grep -qs '^ro.hardware.camera=oemlayer.v2' /vendor/build.prop /odm/etc/build.prop /vendor/etc/build.prop; then
-  abort "! ro.hardware.camera is not oemlayer.v2: this LineageOS build doesn't load the OnePlus camera layer, which the OnePlus camera needs."
+  abort "! ro.hardware.camera is not oemlayer.v2: this ROM doesn't load the OnePlus camera layer, which the OnePlus camera needs."
 fi
 
 # ---- Fixes for OnePlus libraries that assume ColorOS's graphics stack ----
@@ -47,7 +53,7 @@ fi
 # of the module, or LineageOS's own camera, stays as it is. Other fixes only cost a feature.
 refuse() {  # <reason>
   umount_odm_ro
-  abort "! $1. The OnePlus camera would take black photos or hang on this LineageOS version, so nothing was installed. Look for a newer version of the module."
+  abort "! $1. The OnePlus camera would take black photos or hang on this ROM version, so nothing was installed. Look for a newer version of the module."
 }
 FIXED="$MODPATH/.fixed"; rm -f "$FIXED"
 odm_fp > "$MODPATH/.rom_fp"
@@ -241,9 +247,9 @@ done < "$FIXED"
 done
 
 ui_print "- Installed. Reboot, then open 'Camera' (com.oplus.camera)."
-# v0.41 is the first version signed with the new key
+# v0.42 (versionCode 50) is the first version signed with the permanent key
 _old=$(sed -n 's/^versionCode=//p' $INSTALLED/module.prop 2>/dev/null)
-if [ -n "$_old" ] && [ "$_old" -lt 48 ]; then
+if [ -n "$_old" ] && [ "$_old" -lt 50 ]; then
   ui_print "! This version is signed with a new key. If the camera is missing or doesn't open after the"
   ui_print "  reboot: remove the module, reboot, install it again (this resets the camera's settings)."
 fi

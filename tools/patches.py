@@ -9,8 +9,12 @@ is missing, so a different camera build can never be patched silently.
 
 import re
 import shutil
+import zipfile
+from functools import cache
 from hashlib import sha256
 from pathlib import Path
+
+from baseline_profile import Dex
 
 
 def _read(path):
@@ -728,7 +732,8 @@ def stubs_framework_classes(root):
     """oplus-camera-stubs.jar: add the OnePlus framework classes the ColorOS camera calls outside
     any try/catch that neither LineageOS (oplus-fwk) nor the jar has, as "feature absent" no-ops
     (tools/smali-stubs/fwk): OplusHansFreezeManager.getInstance() on a camera thread, and COUI's
-    OplusMaterialUtil effects. Without them the call throws NoClassDefFoundError."""
+    OplusMaterialUtil effects. Without them the call throws NoClassDefFoundError.
+    OplusFeatureConfigManager is there so the answer doesn't depend on the ROM (crDroid's differs)."""
     src = SMALI_STUBS_DIR / 'fwk'
     added = []
     for f in sorted(src.rglob('*.smali')):
@@ -742,6 +747,85 @@ def stubs_framework_classes(root):
     if not added:
         raise ValueError('no framework shims found')
     return ', '.join(added)
+
+
+# ---------------------------------------------------------------- stub classes under private names
+
+STUBS_JAR = Path(__file__).resolve().parent.parent / 'prebuilt/oplus-camera-stubs.jar'
+PRIVATE_PACKAGE = 'com/oplus/camera/los/fw/'
+# Classes (with their nested ones) that keep their name: native code looks them up by it.
+NATIVE_NAMES = {
+    'android/hardware/camera2/IOplusCameraManager',  # in OplusCameraManager's method signatures
+    'android/hardware/camera2/OplusCameraManager',  # libHeifWinBufExchg-jni
+    'android/view/SurfaceExtImpl',  # liboplusgui_jni
+    'com/oplus/blur/OplusBlurPreview',  # libOplusBlurPreviewJNI
+    'com/oplus/file/extender/OplusFileExtender',  # libFileExtender-jni
+    'com/oplus/inner/hardware/camera2/impl/CameraMetadataNativeWrapper',  # libAPSClient-*, libJniMetaTransform
+    'com/oplus/media/OplusHeifConverter',  # liboplus_heifconverter
+    'com/oplus/media/OplusHeifWriter',  # liboplusheifwriter
+    'com/oplus/media/OplusImageHdrImpl',  # liboplus_10bitHeif
+}
+
+
+@cache
+def private_classes():
+    """{class: private name} of every class of the stubs jar (com/x/Y form), except NATIVE_NAMES."""
+    with zipfile.ZipFile(STUBS_JAR) as z:
+        names = {c.decode()[1:-1] for n in z.namelist() if n.endswith('.dex') for c in Dex(z.read(n)).defined}
+    fwk = SMALI_STUBS_DIR / 'fwk'
+    names |= {f.relative_to(fwk).with_suffix('').as_posix() for f in fwk.rglob('*.smali')}
+    gone = NATIVE_NAMES - names
+    if gone:
+        raise ValueError(f'NATIVE_NAMES not in the stubs jar: {sorted(gone)}')
+    return {n: PRIVATE_PACKAGE + n for n in names if n.split('$')[0] not in NATIVE_NAMES}
+
+
+def private_type(descriptor):
+    """A type descriptor (bytes, as in a dex file) with a renamed class under its private name."""
+    head, _, name = descriptor.partition(b'L')
+    if head.strip(b'[') or not name.endswith(b';'):
+        return descriptor
+    new = private_classes().get(name[:-1].decode('utf-8', 'surrogateescape'))
+    return head + b'L' + new.encode() + b';' if new else descriptor
+
+
+_TYPE = re.compile(r'L([a-z]\w*(?:/[\w$-]+)+)(?=[;<])')
+_CLASS_NAME = re.compile(r'(const-string(?:/jumbo)? \w+, ")((?:\w+\.)+[\w$]+)(?=")')
+
+
+def private_stub_classes(root):
+    """App, SDK, adapter and stubs jar: give the classes of oplus-camera-stubs.jar private names
+    (com.oplus.camera.los.fw.*) and point every use at them. Android looks a class up on the boot
+    classpath first, so a ROM whose oplus-fwk has a class of the same name wins over the jar.
+    crDroid's has 196 of them: its SystemProperties and OplusBuild know nothing of LosProps (the app
+    throws without ro.oplus.camera.defercap.support), and a dozen others lack methods or fields the
+    app uses. Class names in strings (reflection) are renamed too, but not interface names: those are
+    binder descriptors. All four parts must be patched, or none (--skip applies to all)."""
+    names = private_classes()
+    dotted = {
+        k.replace('/', '.'): v.replace('/', '.')
+        for k, v in names.items()
+        if not re.fullmatch(r'I[A-Z]\w*', k.rsplit('/', 1)[-1])
+    }
+    files = moved = 0
+    for f in list(_smali(root)):
+        t = _read(f)
+        u = _TYPE.sub(lambda m: 'L' + names.get(m.group(1), m.group(1)), t)
+        u = _CLASS_NAME.sub(lambda m: m.group(1) + dotted.get(m.group(2), m.group(2)), u)
+        if u == t:
+            continue
+        files += 1
+        smali = Path(root) / f.relative_to(root).parts[0]
+        new = names.get(f.relative_to(smali).with_suffix('').as_posix())
+        if new:
+            f.unlink()
+            f = smali / f'{new}.smali'
+            f.parent.mkdir(parents=True, exist_ok=True)
+            moved += 1
+        _write(f, u)
+    if not files:
+        raise ValueError('no use of the stub classes found')
+    return f'{files} files, {moved} classes renamed'
 
 
 _SURFACE_EXT_NATIVE = '.method public native nativeSetMaxDequeuedBufferCount(JI)V\n.end method\n'

@@ -55,6 +55,13 @@ class BaselineProfile(unittest.TestCase):
                 B.PROFM, B.write_profm([{'index': 0, 'key': 'classes.dex', 'types': 3, 'classes': [1]}])
             )
 
+    def test_renamed_types_keep_their_entries(self):
+        """private_stub_classes renames classes; their profile entries follow the new name."""
+        self.write(self.stock, dex(['LA;', 'LB;', 'LC;'], [(0, 'a'), (1, 'b'), (2, 'c')]))
+        self.write(self.apk, dex(['LA;', 'LC;', 'Lx/B;'], [(0, 'a'), (1, 'c'), (2, 'b')]))
+        kept, lost = B.update(self.stock, self.apk, lambda t: b'Lx/B;' if t == b'LB;' else t)
+        self.assertEqual((kept, lost), (7, 0))
+
     def test_round_trip(self):
         d = [{'key': 'classes.dex', 'crc': 5, 'count': 9, 'hot': [1, 8], 'classes': [0, 7]}]
         d[0].update(startup=[0, 8], later=[3])

@@ -328,10 +328,10 @@ notify_user() { cmd notification post -S bigtext -t "OnePlus Camera module" "$1"
 # With "outdated", this boot runs on old copies of the fixed files (service.sh): off until the next.
 camera_guard() {  # <module dir> [outdated]
   _cg_miss=$(missing_required "$1"); _cg_off="$1/.camera_off"
-  _cg_why="This LineageOS version changed camera files the module can't fix yet, so the OnePlus camera is switched off to avoid lost photos. LineageOS's camera works as usual. Install a newer version of the module when there is one."
+  _cg_why="This ROM version changed camera files the module can't fix yet, so the OnePlus camera is switched off to avoid lost photos. The ROM's own camera works as usual. Install a newer version of the module when there is one."
   if [ -z "$_cg_miss" ] && [ "${2:-}" = outdated ]; then
     _cg_miss="(none; the mounted copies are outdated until the next reboot)"
-    _cg_why="The OnePlus camera is being adapted to the LineageOS update. Reboot once more to switch it on again."
+    _cg_why="The OnePlus camera is being adapted to the ROM update. Reboot once more to switch it on again."
   fi
   if [ -z "$_cg_miss" ]; then
     [ -f "$_cg_off" ] || return 0

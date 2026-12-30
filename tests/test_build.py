@@ -9,10 +9,12 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'tools'))
 import build_module as B  # noqa: E402
+import signing  # noqa: E402
 
 
 class Zip(unittest.TestCase):
@@ -64,6 +66,28 @@ class Cli(unittest.TestCase):
         self.assertIn('OPLUS_CAMERA_KS_PASS', r.stderr)
         r = self.run_build(*args, '--skip', 'no_such_patch', env={'OPLUS_CAMERA_KS_PASS': 'x'})
         self.assertIn('unknown --skip', r.stderr)
+
+
+class ReleaseKey(unittest.TestCase):
+    def test_key_and_password_are_found_together_or_not_at_all(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, OPLUS_CAMERA_SIGNING=td):
+            (Path(td) / 'release.jks').write_bytes(b'key')
+            self.assertEqual(signing.release_key(), (None, None))
+            (Path(td) / 'password.txt').write_text('secret\n')
+            self.assertEqual(signing.release_key(), (Path(td) / 'release.jks', 'secret'))
+
+    def test_another_key_stops_the_build(self):
+        with mock.patch.object(signing, 'certificate', return_value='0' * 64), self.assertRaises(ValueError):
+            signing.check('k.jks', 'opluscam', 'x')
+        with mock.patch.object(signing, 'certificate', return_value=signing.CERT):
+            signing.check('k.jks', 'opluscam', 'x')
+
+    def test_missing_key_is_explained(self):
+        with tempfile.TemporaryDirectory() as td:
+            cmd = [sys.executable, str(REPO / 'tools/build_module.py'), '--dump', 'x']
+            env = {**os.environ, 'OPLUS_CAMERA_SIGNING': td}
+            r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        self.assertIn('no release key', r.stderr)
 
 
 class Secrets(unittest.TestCase):

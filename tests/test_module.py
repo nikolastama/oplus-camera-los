@@ -1,6 +1,7 @@
 """Static checks on the module scripts and policy (no device or firmware needed)."""
 
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -66,6 +67,27 @@ class LibraryFixes(unittest.TestCase):
         self.assertIn('if [ -f "$MODDIR/.fix_lost" ]; then', service)
         for f in ('post-fs-data.sh', 'service.sh', 'common.sh'):
             self.assertNotIn('install the module', (MODULE / f).read_text().lower(), f)
+
+
+class SupportedRoms(unittest.TestCase):
+    """The installer's ROM check, run as it is in customize.sh."""
+
+    def accepts(self, los, crdroid):
+        text = (MODULE / 'customize.sh').read_text()
+        check = re.search(r'^case "\$LOSVER/\$CRVER" in\n.*?^esac$', text, re.M | re.S).group(0)
+        sys.path.insert(0, str(MODULE.parent / 'tools'))
+        import build_module
+
+        script = f'abort() {{ exit 1; }}\nLOSVER="{los}"; CRVER="{crdroid}"\n{check}\n'
+        return subprocess.run([build_module.find_sh(), '-c', script]).returncode == 0
+
+    def test_lineageos_24_and_crdroid_on_android_17(self):
+        self.assertTrue(self.accepts('24.0', ''))
+        self.assertTrue(self.accepts('', '17.0'))
+
+    def test_anything_else_is_refused(self):
+        for los, crdroid in (('', ''), ('23.2', ''), ('', '16.0'), ('23.2', '17.0'), ('', '7.0')):
+            self.assertFalse(self.accepts(los, crdroid), (los, crdroid))
 
 
 class ColorOSBlobs(unittest.TestCase):
@@ -187,7 +209,7 @@ class Precompile(unittest.TestCase):
         self.assertIn('precompile &', service)
         self.assertGreater(service.index('precompile &'), service.index('sys.boot_completed'))
         body = service[service.index('precompile() {') : service.index('precompile &')]
-        self.assertIn('status=verify', body, 'leave an already compiled app alone')
+        self.assertIn('status=(verify|run-from-apk)', body, 'leave an already compiled app alone')
         self.assertIn('.precompiled', body, 'one attempt per ROM build and APK')
         self.assertIn('-m speed-profile', body)
 

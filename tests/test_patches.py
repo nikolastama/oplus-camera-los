@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'tools'))
@@ -29,6 +30,7 @@ NEEDS_FULL_SOURCE = {
     'camera_scoped_props',  # checks every file that names the property
     'stubs_scoped_props',  # adds a new class file
     'stubs_framework_classes',  # adds new class files
+    'private_stub_classes',  # renames class files; see PrivateStubClasses
     'sdk_facebeauty_path',  # checks the whole getCameraAppLibDirectory method
 }
 
@@ -133,6 +135,67 @@ class FailLoudly(unittest.TestCase):
         self.assertIn('"com.oplus.camera.los.LosProps"', out['smali/t4/g.smali'])
         self.assertIn('"com.oplus.camera.los.LosProps"', out['smali_classes31/v3/a.smali'])
         self.assertEqual(out['smali/c1/f.smali'], wrapper)
+
+
+class PrivateStubClasses(unittest.TestCase):
+    """A ROM's boot classpath (crDroid's oplus-fwk) must never answer for the module's stub classes."""
+
+    PROPS = 'com/oplus/wrapper/os/SystemProperties'
+
+    def test_uses_are_renamed(self):
+        code = (
+            '    invoke-static {v0}, Lcom/oplus/wrapper/os/SystemProperties;->get(Ljava/lang/String;)Ljava/lang/String;\n'
+            '    const-string v1, "com.oplus.os.OplusBuild"\n'
+            '        "Ljava/util/List<",\n        "Landroid/os/OplusKeyEventManager$OnKeyEventObserver;",\n'
+        )
+        out = apply(P.private_stub_classes, {'smali/a/b.smali': code})['smali/a/b.smali']
+        self.assertIn(f'L{P.PRIVATE_PACKAGE}{self.PROPS};->get(Ljava/lang/String;)Ljava/lang/String;', out)
+        self.assertIn('"com.oplus.camera.los.fw.com.oplus.os.OplusBuild"', out)
+        self.assertIn(f'"L{P.PRIVATE_PACKAGE}android/os/OplusKeyEventManager$OnKeyEventObserver;"', out)
+        self.assertIn('"Ljava/util/List<"', out)
+
+    def test_native_names_descriptors_and_other_classes_stay(self):
+        code = (
+            '    invoke-static {}, Landroid/hardware/camera2/OplusCameraManager;->getInstance()Landroid/hardware/camera2/OplusCameraManager;\n'
+            '    const-string v1, "android.view.IOplusWindowManager"\n'
+            '    const-string v2, "android.os.SystemProperties"\n'
+            '    invoke-static {}, Lcom/oplus/uifirst/OplusUIFirstManager;->getInstance()Lcom/oplus/uifirst/OplusUIFirstManager;\n'
+        )
+        used = '    new-instance v0, Lcom/oplus/os/OplusBuild;\n'
+        out = apply(P.private_stub_classes, {'smali/a.smali': code + used})['smali/a.smali']
+        self.assertTrue(out.startswith(code))
+        self.assertNotIn(used, out)
+
+    def test_class_files_move(self):
+        with tempfile.TemporaryDirectory() as td:
+            old = Path(td) / f'smali/{self.PROPS}.smali'
+            old.parent.mkdir(parents=True)
+            old.write_text(f'.class public L{self.PROPS};\n', encoding='utf-8')
+            P.private_stub_classes(td)
+            self.assertFalse(old.exists())
+            new = Path(td) / f'smali/{P.PRIVATE_PACKAGE}{self.PROPS}.smali'
+            self.assertEqual(new.read_text(), f'.class public L{P.PRIVATE_PACKAGE}{self.PROPS};\n')
+
+    def test_every_part_is_patched_after_its_anchors(self):
+        sys.path.insert(0, str(REPO / 'tools'))
+        import build_module as B
+
+        for fns in (B.SDK_PATCHES, B.ADAPTER_PATCHES, B.STUBS_PATCHES):
+            self.assertIs(fns[-1], P.private_stub_classes)
+        self.assertEqual(B.APP_PATCHES[-2:], [P.private_stub_classes, P.camera_drop_embedded_libs])
+
+    def test_profile_types(self):
+        new = f'L{P.PRIVATE_PACKAGE}{self.PROPS};'.encode()
+        self.assertEqual(P.private_type(f'L{self.PROPS};'.encode()), new)
+        self.assertEqual(P.private_type(f'[[L{self.PROPS};'.encode()), b'[[' + new)
+        for same in (b'I', b'[J', b'V', b'Ljava/lang/Long;', b'Landroid/view/SurfaceExtImpl;'):
+            self.assertEqual(P.private_type(same), same)
+
+    def test_a_native_name_missing_from_the_jar_stops_the_build(self):
+        P.private_classes.cache_clear()
+        self.addCleanup(P.private_classes.cache_clear)
+        with mock.patch.object(P, 'NATIVE_NAMES', {'com/oplus/Gone'}), self.assertRaises(ValueError):
+            P.private_classes()
 
 
 class ByteSafeIO(unittest.TestCase):

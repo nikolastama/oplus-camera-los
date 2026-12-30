@@ -51,6 +51,8 @@ class Dex:
             (self.types[c], string(name), names[p])
             for c, p, name in struct.iter_unpack('<HHI', data[methods : methods + 8 * n])
         ]
+        n, classes = table(0x60)
+        self.defined = [self.types[struct.unpack_from('<I', data, classes + 32 * i)[0]] for i in range(n)]
 
 
 def _unpack(data, magic, fmt):
@@ -150,9 +152,10 @@ def write_profm(dexes):
     return _pack(PROFM_MAGIC, '<HII', len(dexes), body)
 
 
-def translate(stock, rebuilt):
+def translate(stock, rebuilt, rename=None):
     """(baseline.prof, baseline.profm, kept, lost) for <rebuilt> from <stock>'s (open zip files).
-    Entries whose method or class a patch removed are lost; everything else must be found."""
+    Entries whose method or class a patch removed are lost; everything else must be found. <rename>
+    gives the rebuilt app's name of a type a patch renamed (patches.py, private_type)."""
     prof, meta = read_prof(stock.read(PROF)), read_profm(stock.read(PROFM))
     by_key = {m['key']: m for m in meta}
     kept = lost = 0
@@ -169,6 +172,12 @@ def translate(stock, rebuilt):
         if d['crc'] != stock.getinfo(key).CRC:
             raise ValueError(f"{key}: the profile doesn't belong to the original app")
         old, new = Dex(stock.read(key)), Dex(rebuilt.read(key))
+        if rename:
+            old.methods = [
+                (rename(c), name, (rename(ret), tuple(rename(a) for a in args)))
+                for c, name, (ret, args) in old.methods
+            ]
+            old.types = [rename(t) for t in old.types]
         methods = {m: i for i, m in enumerate(new.methods)}
         types = {t: i for i, t in enumerate(new.types)}
         for what in ('hot', 'startup', 'later'):
@@ -188,11 +197,11 @@ def matches(apk):
         return bool(prof) and all(d['crc'] == z.getinfo(d['key']).CRC for d in prof)
 
 
-def update(stock_apk, apk):
+def update(stock_apk, apk, rename=None):
     """Put the translated profile into <apk> (before it is signed). Returns (kept, lost)."""
     tmp = Path(f'{apk}.tmp')
     with zipfile.ZipFile(stock_apk) as stock, zipfile.ZipFile(apk) as src:
-        prof, profm, kept, lost = translate(stock, src)
+        prof, profm, kept, lost = translate(stock, src, rename)
         if lost > kept // 100:
             raise ValueError(f'{lost} of {kept + lost} profile entries not found in the rebuilt app')
         with zipfile.ZipFile(tmp, 'w') as out:
